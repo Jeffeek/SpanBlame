@@ -47,6 +47,32 @@ public sealed class SpanCaptureTests
     }
 
     [Fact]
+    public async Task ConcurrentSpans_HaveUniqueIdsAndResolvedParents()
+    {
+        using var session = SpanBlameSession.Start(TestSession.SpansOnly);
+        using var source = new ActivitySource("SpanBlame.Tests.Capture.Concurrent");
+        var ct = TestContext.Current.CancellationToken;
+
+        var tasks = Enumerable.Range(0, 16).Select(i => Task.Run(() =>
+        {
+            using (source.StartActivity($"parent-{i}"))
+            {
+                using (source.StartActivity($"child-{i}"))
+                {
+                }
+            }
+        }, ct));
+        await Task.WhenAll(tasks);
+
+        var spans = session.GetSpans();
+        Assert.Equal(32, spans.Count);
+        Assert.Equal(spans.Count, spans.Select(s => s.Id).Distinct().Count());
+        var ids = spans.Select(s => s.Id).ToHashSet();
+        Assert.All(spans, s => Assert.True(s.ParentId == 0 || ids.Contains(s.ParentId)));
+        Assert.Equal(spans.Select(s => s.Id), spans.Select(s => s.Id).Order());
+    }
+
+    [Fact]
     public void SpanFromUnrelatedSource_StillCaptured()
     {
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);

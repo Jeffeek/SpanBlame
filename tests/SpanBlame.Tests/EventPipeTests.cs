@@ -61,4 +61,33 @@ public sealed class EventPipeTests
         var span = Assert.Single(session.GetSpans());
         Assert.True(span.CpuTicks > 0, $"expected cpu ticks > 0, got {span.CpuTicks}");
     }
+
+    [Fact]
+    public async Task Dispose_DrainsBufferedEventsIntoSnapshot()
+    {
+        var session = SpanBlameSession.Start();
+        using (session)
+        {
+            using var source = new ActivitySource("SpanBlame.Tests.EventPipe.Drain");
+            using (source.StartActivity("work"))
+            {
+                await Task.Run(() =>
+                {
+                    var buffer = new byte[8 * 1024 * 1024];
+                    Array.Fill(buffer, (byte)1);
+                    GC.KeepAlive(buffer);
+
+                    var until = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 4;
+                    while (Stopwatch.GetTimestamp() < until)
+                    {
+                        Thread.SpinWait(1000);
+                    }
+                }, TestContext.Current.CancellationToken);
+            }
+        }
+
+        var span = Assert.Single(session.GetSpans());
+        Assert.True(span.AllocatedBytes > 0, $"expected allocation bytes > 0, got {span.AllocatedBytes}");
+        Assert.True(span.CpuTicks > 0, $"expected cpu ticks > 0, got {span.CpuTicks}");
+    }
 }

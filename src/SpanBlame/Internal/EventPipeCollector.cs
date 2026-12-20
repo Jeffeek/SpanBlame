@@ -103,7 +103,8 @@ internal sealed class EventPipeCollector : IDisposable
 
     private void OnAnyEvent(TraceEvent data)
     {
-        if (_session.CaptureStopped)
+        // Guard trips stop attribution immediately; session disposal still drains buffered events.
+        if (_session.OverheadBudgetExceeded)
         {
             return;
         }

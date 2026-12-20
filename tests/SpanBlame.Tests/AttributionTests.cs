@@ -162,6 +162,65 @@ public sealed class AttributionTests
     }
 
     [Fact]
+    public async Task MultipleAsyncHops_AllocationsAccumulateOnSameSpan()
+    {
+        using var session = SpanBlameSession.Start(TestSession.SpansOnly);
+        using var source = new ActivitySource("SpanBlame.Tests.Attribution.MultiHop");
+        var ct = TestContext.Current.CancellationToken;
+
+        using (source.StartActivity("work"))
+        {
+            await Task.Run(() => AllocateOnCurrentThread(session, 100), ct);
+            await Task.Yield();
+            AllocateOnCurrentThread(session, 200);
+            await Task.Delay(5, ct);
+            await Task.Run(() => AllocateOnCurrentThread(session, 300), ct);
+        }
+
+        var span = Assert.Single(session.GetSpans());
+        Assert.Equal(600, span.AllocatedBytes);
+    }
+
+    [Fact]
+    public void ExceptionInsideSpan_StillCompletesAndAttributes()
+    {
+        using var session = SpanBlameSession.Start(TestSession.SpansOnly);
+        using var source = new ActivitySource("SpanBlame.Tests.Attribution.Exception");
+
+        try
+        {
+            using (source.StartActivity("work"))
+            {
+                AllocateOnCurrentThread(session, 128);
+                throw new InvalidOperationException("boom");
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // The span must still be completed and keep its attributed cost.
+        }
+
+        var span = Assert.Single(session.GetSpans());
+        Assert.Equal(128, span.AllocatedBytes);
+        Assert.True(span.EndTimestamp >= span.StartTimestamp);
+    }
+
+    [Fact]
+    public void CpuTime_IsDerivedFromAttributedTicks()
+    {
+        using var session = SpanBlameSession.Start(TestSession.SpansOnly);
+        using var source = new ActivitySource("SpanBlame.Tests.Attribution.CpuTime");
+
+        using (source.StartActivity("work"))
+        {
+            CpuSampleOnCurrentThread(session, Stopwatch.Frequency / 100);
+        }
+
+        var span = Assert.Single(session.GetSpans());
+        Assert.Equal(TimeSpan.FromMilliseconds(10), span.CpuTime);
+    }
+
+    [Fact]
     public async Task CpuSamples_AttributedAcrossHop()
     {
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);

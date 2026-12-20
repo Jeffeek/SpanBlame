@@ -25,6 +25,9 @@
   <Folder Name="/src/">
     <Project Path="src/SpanBlame/SpanBlame.csproj" />
   </Folder>
+  <Folder Name="/examples/">
+    <Project Path="examples/SpanBlame.Examples/SpanBlame.Examples.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SpanBlame.Tests/SpanBlame.Tests.csproj" />
   </Folder>
