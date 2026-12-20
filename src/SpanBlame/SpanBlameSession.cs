@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using SpanBlame.Internal;
 
 namespace SpanBlame;
@@ -8,17 +9,27 @@ namespace SpanBlame;
 /// </summary>
 public sealed class SpanBlameSession : IDisposable
 {
+    // The budget is evaluated only after the session has run this long, so a startup burst of
+    // callbacks cannot trip the guard before the overhead ratio means anything.
+    private static readonly long s_guardMinWindowTicks = Stopwatch.Frequency / 4;
+
     private readonly SpanLedger _ledger;
     private readonly ThreadTimelines _timelines;
     private readonly SpanTracker _tracker;
     private readonly EventPipeCollector? _collector;
+    private readonly long _startTimestamp;
+    private readonly double? _maxOverheadPercent;
+    private long _selfOverheadTicks;
+    private int _overheadBudgetExceeded;
     private int _disposed;
 
     private SpanBlameSession(SpanBlameOptions options)
     {
+        _startTimestamp = Stopwatch.GetTimestamp();
+        _maxOverheadPercent = options.MaxOverheadPercent;
         _ledger = new SpanLedger();
         _timelines = new ThreadTimelines(capacity: 1024);
-        _tracker = new SpanTracker(_ledger, _timelines);
+        _tracker = new SpanTracker(this, _ledger, _timelines);
         if (options.CaptureAllocations || options.CaptureCpuSamples)
         {
             _collector = new EventPipeCollector(this, options);
@@ -32,11 +43,57 @@ public sealed class SpanBlameSession : IDisposable
     public static SpanBlameSession Start(SpanBlameOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        if (options.MaxOverheadPercent is { } budget && (double.IsNaN(budget) || budget < 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), budget, "MaxOverheadPercent must be zero or positive.");
+        }
+
         return new SpanBlameSession(options);
     }
 
     /// <summary>Returns a snapshot of all spans captured so far, ordered by id.</summary>
     public IReadOnlyList<SpanRecord> GetSpans() => _ledger.Snapshot();
+
+    /// <summary>
+    /// Time spent inside SpanBlame's own callbacks (span start/stop, execution-context tracking, and
+    /// EventPipe event handling) during this session. Measured only while the overhead guard is
+    /// enabled via <see cref="SpanBlameOptions.MaxOverheadPercent"/>; otherwise zero.
+    /// </summary>
+    public TimeSpan SelfOverhead
+        => TimeSpan.FromSeconds((double)Interlocked.Read(ref _selfOverheadTicks) / Stopwatch.Frequency);
+
+    /// <summary>
+    /// True when <see cref="SelfOverhead"/> exceeded <see cref="SpanBlameOptions.MaxOverheadPercent"/>
+    /// and capture was stopped.
+    /// </summary>
+    public bool OverheadBudgetExceeded => Volatile.Read(ref _overheadBudgetExceeded) != 0;
+
+    internal bool CaptureStopped => Volatile.Read(ref _disposed) != 0 || OverheadBudgetExceeded;
+
+    internal long BeginCallback() => _maxOverheadPercent.HasValue ? Stopwatch.GetTimestamp() : 0;
+
+    internal void EndCallback(long startTimestamp)
+    {
+        if (_maxOverheadPercent is not { } budget)
+        {
+            return;
+        }
+
+        var total = Interlocked.Add(ref _selfOverheadTicks, Stopwatch.GetTimestamp() - startTimestamp);
+        if (Volatile.Read(ref _overheadBudgetExceeded) != 0)
+        {
+            return;
+        }
+
+        var sessionElapsed = Stopwatch.GetTimestamp() - _startTimestamp;
+        if (sessionElapsed >= s_guardMinWindowTicks
+            && total * 100.0 > budget * sessionElapsed
+            && Interlocked.Exchange(ref _overheadBudgetExceeded, 1) == 0)
+        {
+            // Stop the EventPipe session off the callback thread; it blocks on reader shutdown.
+            ThreadPool.UnsafeQueueUserWorkItem(static session => ((SpanBlameSession)session!)._collector?.Dispose(), this);
+        }
+    }
 
     internal void RecordAllocation(int osThreadId, long timestamp, long bytes)
     {

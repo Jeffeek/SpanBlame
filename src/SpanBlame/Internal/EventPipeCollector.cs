@@ -103,6 +103,12 @@ internal sealed class EventPipeCollector : IDisposable
 
     private void OnAnyEvent(TraceEvent data)
     {
+        if (_session.CaptureStopped)
+        {
+            return;
+        }
+
+        var start = _session.BeginCallback();
         if (_captureAllocations
             && data.ProviderGuid == s_runtimeProviderGuid
             && (int)data.ID == GcAllocationTickEventId)
@@ -112,16 +118,15 @@ internal sealed class EventPipeCollector : IDisposable
             {
                 _session.RecordAllocation(data.ThreadID, GetTimestampQpc(data), bytes);
             }
-
-            return;
         }
-
-        if (_captureCpuSamples
+        else if (_captureCpuSamples
             && (data.ProviderGuid == s_sampleProfilerProviderGuid
                 || string.Equals(data.ProviderName, SampleProfilerProviderName, StringComparison.Ordinal)))
         {
             _session.RecordCpuSample(data.ThreadID, GetTimestampQpc(data), s_sampleIntervalTicks);
         }
+
+        _session.EndCallback(start);
     }
 
     private static long ReadAllocationBytes(TraceEvent data)

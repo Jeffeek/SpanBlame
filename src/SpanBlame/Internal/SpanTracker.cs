@@ -11,6 +11,7 @@ namespace SpanBlame.Internal;
 /// </summary>
 internal sealed class SpanTracker : IDisposable
 {
+    private readonly SpanBlameSession _session;
     private readonly SpanLedger _ledger;
     private readonly ThreadTimelines _timelines;
     private readonly AsyncLocal<SpanState?> _current;
@@ -18,16 +19,17 @@ internal sealed class SpanTracker : IDisposable
     private readonly ActivityListener _listener;
     private int _disposed;
 
-    public SpanTracker(SpanLedger ledger, ThreadTimelines timelines)
+    public SpanTracker(SpanBlameSession session, SpanLedger ledger, ThreadTimelines timelines)
     {
+        _session = session;
         _ledger = ledger;
         _timelines = timelines;
         _current = new AsyncLocal<SpanState?>(OnCurrentChanged);
         _listener = new ActivityListener
         {
             ShouldListenTo = static _ => true,
-            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
-            SampleUsingParentId = static (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.AllData,
+            Sample = SampleActivity,
+            SampleUsingParentId = SampleUsingParentId,
             ActivityStarted = OnActivityStarted,
             ActivityStopped = OnActivityStopped,
         };
@@ -46,23 +48,38 @@ internal sealed class SpanTracker : IDisposable
         _listener.Dispose();
     }
 
+    private ActivitySamplingResult SampleActivity(ref ActivityCreationOptions<ActivityContext> _)
+        => _session.CaptureStopped ? ActivitySamplingResult.None : ActivitySamplingResult.AllData;
+
+    private ActivitySamplingResult SampleUsingParentId(ref ActivityCreationOptions<string> _)
+        => _session.CaptureStopped ? ActivitySamplingResult.None : ActivitySamplingResult.AllData;
+
     private void OnActivityStarted(Activity activity)
     {
+        if (_session.CaptureStopped)
+        {
+            return;
+        }
+
+        var start = _session.BeginCallback();
         var parentState = _current.Value;
         var record = _ledger.Create(activity, parentState?.Record.Id ?? 0, Stopwatch.GetTimestamp());
         var state = new SpanState(record, parentState);
         _states[activity] = state;
+        _session.EndCallback(start);
         _current.Value = state;
     }
 
     private void OnActivityStopped(Activity activity)
     {
-        if (!_states.TryRemove(activity, out var state))
+        if (_session.CaptureStopped || !_states.TryRemove(activity, out var state))
         {
             return;
         }
 
+        var start = _session.BeginCallback();
         SpanLedger.Complete(state.Record, Stopwatch.GetTimestamp());
+        _session.EndCallback(start);
         if (ReferenceEquals(_current.Value, state))
         {
             _current.Value = state.Parent;
@@ -71,7 +88,7 @@ internal sealed class SpanTracker : IDisposable
 
     private void OnActivityCurrentChanged(object? sender, ActivityChangedEventArgs e)
     {
-        if (ReferenceEquals(_current.Value?.Record.Activity, e.Current))
+        if (_session.CaptureStopped || ReferenceEquals(_current.Value?.Record.Activity, e.Current))
         {
             return;
         }
@@ -90,12 +107,15 @@ internal sealed class SpanTracker : IDisposable
 
     private void OnCurrentChanged(AsyncLocalValueChangedArgs<SpanState?> args)
     {
-        if (Volatile.Read(ref _disposed) != 0)
+        if (_session.CaptureStopped)
         {
             return;
         }
 
-        _timelines.Record(OsThread.GetCurrentThreadId(), Stopwatch.GetTimestamp(), args.CurrentValue?.Record.Id ?? 0);
+        var timestamp = Stopwatch.GetTimestamp();
+        var start = _session.BeginCallback();
+        _timelines.Record(OsThread.GetCurrentThreadId(), timestamp, args.CurrentValue?.Record.Id ?? 0);
+        _session.EndCallback(start);
     }
 
     private sealed class SpanState(SpanRecord record, SpanState? parent)

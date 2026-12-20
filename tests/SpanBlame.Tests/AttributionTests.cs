@@ -144,6 +144,24 @@ public sealed class AttributionTests
     }
 
     [Fact]
+    public void OutOfOrderStop_DoesNotAttributeToStoppedSpan()
+    {
+        using var session = SpanBlameSession.Start(TestSession.SpansOnly);
+        using var source = new ActivitySource("SpanBlame.Tests.Attribution.OutOfOrder");
+
+        var outer = source.StartActivity("outer");
+        var inner = source.StartActivity("inner");
+        outer!.Stop();
+        inner!.Stop();
+
+        AllocateOnCurrentThread(session, 123);
+
+        var spans = session.GetSpans();
+        Assert.Equal(0, Assert.Single(spans, s => s.Name == "outer").AllocatedBytes);
+        Assert.Equal(0, Assert.Single(spans, s => s.Name == "inner").AllocatedBytes);
+    }
+
+    [Fact]
     public async Task CpuSamples_AttributedAcrossHop()
     {
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);

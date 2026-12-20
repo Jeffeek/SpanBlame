@@ -20,4 +20,12 @@ public sealed class SpanBlameOptions
 
     /// <summary>Size of the EventPipe circular buffer in megabytes.</summary>
     public int EventPipeBufferMB { get; init; } = 64;
+
+    /// <summary>
+    /// Optional overhead budget as a percentage of the session's wall-clock time (for example, 1
+    /// means 1%). Once the time spent inside SpanBlame's own callbacks exceeds the budget, capture
+    /// stops and <see cref="SpanBlameSession.OverheadBudgetExceeded"/> becomes true. Null (the
+    /// default) disables both the guard and the self-overhead measurement.
+    /// </summary>
+    public double? MaxOverheadPercent { get; init; }
 }
