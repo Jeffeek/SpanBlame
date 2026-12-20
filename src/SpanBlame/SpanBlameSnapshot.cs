@@ -127,13 +127,13 @@ public sealed class SpanBlameSnapshot
     }
 
     /// <summary>Serializes the snapshot to a portable JSON document.</summary>
-    public string ToJson() => JsonSerializer.Serialize(ToDto(), SnapshotJsonContext.Default.SpanSnapshotDto);
+    public string ToJson() => JsonSerializer.Serialize(ToDto(), SpanBlameJsonContext.Default.SpanSnapshotDto);
 
     /// <summary>Loads a snapshot previously produced by <see cref="ToJson"/>.</summary>
     public static SpanBlameSnapshot FromJson(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        var dto = JsonSerializer.Deserialize(json, SnapshotJsonContext.Default.SpanSnapshotDto)
+        var dto = JsonSerializer.Deserialize(json, SpanBlameJsonContext.Default.SpanSnapshotDto)
             ?? throw new JsonException("Snapshot JSON did not contain a snapshot.");
         return FromDto(dto);
     }
@@ -142,7 +142,7 @@ public sealed class SpanBlameSnapshot
     public void Save(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        JsonSerializer.Serialize(stream, ToDto(), SnapshotJsonContext.Default.SpanSnapshotDto);
+        JsonSerializer.Serialize(stream, ToDto(), SpanBlameJsonContext.Default.SpanSnapshotDto);
     }
 
     /// <summary>Writes the snapshot as UTF-8 JSON to the file at <paramref name="path"/>, creating or truncating it.</summary>
@@ -157,7 +157,7 @@ public sealed class SpanBlameSnapshot
     public static SpanBlameSnapshot Load(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        var dto = JsonSerializer.Deserialize(stream, SnapshotJsonContext.Default.SpanSnapshotDto)
+        var dto = JsonSerializer.Deserialize(stream, SpanBlameJsonContext.Default.SpanSnapshotDto)
             ?? throw new JsonException("Snapshot JSON did not contain a snapshot.");
         return FromDto(dto);
     }

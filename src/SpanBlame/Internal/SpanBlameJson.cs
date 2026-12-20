@@ -5,7 +5,8 @@ namespace SpanBlame.Internal;
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(SpanSnapshotDto))]
-internal sealed partial class SnapshotJsonContext : JsonSerializerContext;
+[JsonSerializable(typeof(SpanDiffDto))]
+internal sealed partial class SpanBlameJsonContext : JsonSerializerContext;
 
 internal sealed class SpanSnapshotDto
 {
@@ -42,4 +43,31 @@ internal sealed class SpanRecordDto
     public long AllocatedBytes { get; set; }
 
     public long CpuTimeTicks { get; set; }
+}
+
+internal sealed class SpanDiffDto
+{
+    public int Version { get; set; }
+
+    public List<SpanDiffEntryDto>? Entries { get; set; }
+}
+
+internal sealed class SpanDiffEntryDto
+{
+    public string? Identity { get; set; }
+
+    public SpanCostDto? Baseline { get; set; }
+
+    public SpanCostDto? Current { get; set; }
+}
+
+internal sealed class SpanCostDto
+{
+    public int Count { get; set; }
+
+    public long DurationTicks { get; set; }
+
+    public long CpuTimeTicks { get; set; }
+
+    public long AllocatedBytes { get; set; }
 }
