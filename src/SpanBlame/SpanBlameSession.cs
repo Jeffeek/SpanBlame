@@ -54,6 +54,10 @@ public sealed class SpanBlameSession : IDisposable
     /// <summary>Returns a snapshot of all spans captured so far, ordered by id.</summary>
     public IReadOnlyList<SpanRecord> GetSpans() => _ledger.Snapshot();
 
+    /// <summary>Returns a point-in-time snapshot of all spans captured so far for querying and serialization.</summary>
+    public SpanBlameSnapshot GetSnapshot()
+        => new([.. _ledger.Snapshot().Select(static record => record.Copy())], Stopwatch.Frequency);
+
     /// <summary>
     /// Time spent inside SpanBlame's own callbacks (span start/stop, execution-context tracking, and
     /// EventPipe event handling) during this session. Measured only while the overhead guard is

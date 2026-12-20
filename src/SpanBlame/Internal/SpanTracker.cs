@@ -64,7 +64,7 @@ internal sealed class SpanTracker : IDisposable
         var start = _session.BeginCallback();
         var parentState = _current.Value;
         var record = _ledger.Create(activity, parentState?.Record.Id ?? 0, Stopwatch.GetTimestamp());
-        var state = new SpanState(record, parentState);
+        var state = new SpanState(activity, record, parentState);
         _states[activity] = state;
         _session.EndCallback(start);
         _current.Value = state;
@@ -88,7 +88,7 @@ internal sealed class SpanTracker : IDisposable
 
     private void OnActivityCurrentChanged(object? sender, ActivityChangedEventArgs e)
     {
-        if (_session.CaptureStopped || ReferenceEquals(_current.Value?.Record.Activity, e.Current))
+        if (_session.CaptureStopped || ReferenceEquals(_current.Value?.Activity, e.Current))
         {
             return;
         }
@@ -118,8 +118,10 @@ internal sealed class SpanTracker : IDisposable
         _session.EndCallback(start);
     }
 
-    private sealed class SpanState(SpanRecord record, SpanState? parent)
+    private sealed class SpanState(Activity activity, SpanRecord record, SpanState? parent)
     {
+        public Activity Activity { get; } = activity;
+
         public SpanRecord Record { get; } = record;
 
         public SpanState? Parent { get; } = parent;

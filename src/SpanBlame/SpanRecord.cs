@@ -13,7 +13,6 @@ public sealed class SpanRecord
     internal SpanRecord(long id, Activity activity, long parentId, long startTimestamp)
     {
         Id = id;
-        Activity = activity;
         Name = activity.DisplayName;
         Source = activity.Source.Name;
         Kind = activity.Kind;
@@ -21,6 +20,34 @@ public sealed class SpanRecord
         SpanId = activity.SpanId;
         ParentId = parentId;
         StartTimestamp = startTimestamp;
+    }
+
+    internal SpanRecord(
+        long id,
+        string name,
+        string source,
+        ActivityKind kind,
+        ActivityTraceId traceId,
+        ActivitySpanId spanId,
+        long parentId,
+        long startTimestamp,
+        long endTimestamp,
+        TimeSpan duration,
+        long allocatedBytes,
+        long cpuTicks)
+    {
+        Id = id;
+        Name = name;
+        Source = source;
+        Kind = kind;
+        TraceId = traceId;
+        SpanId = spanId;
+        ParentId = parentId;
+        StartTimestamp = startTimestamp;
+        EndTimestamp = endTimestamp;
+        Duration = duration;
+        _allocatedBytes = allocatedBytes;
+        _cpuTicks = cpuTicks;
     }
 
     /// <summary>Ledger-assigned identity of the span (unique within a session).</summary>
@@ -62,9 +89,21 @@ public sealed class SpanRecord
     /// <summary>CPU time attributed to this span (derived from <see cref="CpuTicks"/>).</summary>
     public TimeSpan CpuTime => TimeSpan.FromSeconds((double)CpuTicks / Stopwatch.Frequency);
 
-    internal Activity Activity { get; }
-
     internal void AddAllocatedBytes(long bytes) => Interlocked.Add(ref _allocatedBytes, bytes);
 
     internal void AddCpuTicks(long ticks) => Interlocked.Add(ref _cpuTicks, ticks);
+
+    internal SpanRecord Copy() => new(
+        Id,
+        Name,
+        Source,
+        Kind,
+        TraceId,
+        SpanId,
+        ParentId,
+        StartTimestamp,
+        EndTimestamp,
+        Duration,
+        AllocatedBytes,
+        CpuTicks);
 }
