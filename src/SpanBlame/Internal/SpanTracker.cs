@@ -1,0 +1,107 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+
+namespace SpanBlame.Internal;
+
+/// <summary>
+/// Tracks <see cref="Activity"/> start/stop and mirrors <see cref="Activity.Current"/> into a
+/// parallel <see cref="AsyncLocal{T}"/> whose value-changed callback fires on every execution-context
+/// switch. That callback is what makes attribution follow a span across async thread hops:
+/// <see cref="Activity.CurrentChanged"/> only fires on explicit assignments, not on context switches.
+/// </summary>
+internal sealed class SpanTracker : IDisposable
+{
+    private readonly SpanLedger _ledger;
+    private readonly ThreadTimelines _timelines;
+    private readonly AsyncLocal<SpanState?> _current;
+    private readonly ConcurrentDictionary<Activity, SpanState> _states = new();
+    private readonly ActivityListener _listener;
+    private int _disposed;
+
+    public SpanTracker(SpanLedger ledger, ThreadTimelines timelines)
+    {
+        _ledger = ledger;
+        _timelines = timelines;
+        _current = new AsyncLocal<SpanState?>(OnCurrentChanged);
+        _listener = new ActivityListener
+        {
+            ShouldListenTo = static _ => true,
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            SampleUsingParentId = static (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.AllData,
+            ActivityStarted = OnActivityStarted,
+            ActivityStopped = OnActivityStopped,
+        };
+        ActivitySource.AddActivityListener(_listener);
+        Activity.CurrentChanged += OnActivityCurrentChanged;
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        Activity.CurrentChanged -= OnActivityCurrentChanged;
+        _listener.Dispose();
+    }
+
+    private void OnActivityStarted(Activity activity)
+    {
+        var parentState = _current.Value;
+        var record = _ledger.Create(activity, parentState?.Record.Id ?? 0, Stopwatch.GetTimestamp());
+        var state = new SpanState(record, parentState);
+        _states[activity] = state;
+        _current.Value = state;
+    }
+
+    private void OnActivityStopped(Activity activity)
+    {
+        if (!_states.TryRemove(activity, out var state))
+        {
+            return;
+        }
+
+        SpanLedger.Complete(state.Record, Stopwatch.GetTimestamp());
+        if (ReferenceEquals(_current.Value, state))
+        {
+            _current.Value = state.Parent;
+        }
+    }
+
+    private void OnActivityCurrentChanged(object? sender, ActivityChangedEventArgs e)
+    {
+        if (ReferenceEquals(_current.Value?.Record.Activity, e.Current))
+        {
+            return;
+        }
+
+        for (var activity = e.Current; activity is not null; activity = activity.Parent)
+        {
+            if (_states.TryGetValue(activity, out var state))
+            {
+                _current.Value = state;
+                return;
+            }
+        }
+
+        _current.Value = null;
+    }
+
+    private void OnCurrentChanged(AsyncLocalValueChangedArgs<SpanState?> args)
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        _timelines.Record(OsThread.GetCurrentThreadId(), Stopwatch.GetTimestamp(), args.CurrentValue?.Record.Id ?? 0);
+    }
+
+    private sealed class SpanState(SpanRecord record, SpanState? parent)
+    {
+        public SpanRecord Record { get; } = record;
+
+        public SpanState? Parent { get; } = parent;
+    }
+}
