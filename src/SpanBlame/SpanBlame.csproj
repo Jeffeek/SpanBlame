@@ -4,7 +4,7 @@
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <Version>0.1.0</Version>
+    <Version>0.0.0</Version>
     <PackageId>SpanBlame</PackageId>
     <Description>In-process cost-attribution ledger for .NET. Charges CPU, allocation, and latency to Activity spans across async thread hops, queryable at runtime and diffable between runs.</Description>
     <PackageTags>diagnostics;profiling;activity;spans;eventpipe;allocation;cost-attribution;performance</PackageTags>
