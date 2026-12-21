@@ -73,7 +73,7 @@ public static partial class SnapshotLoader
     {
         ArgumentNullException.ThrowIfNull(path);
         var fileName = Path.GetFileName(path);
-        long size = 0;
+        long size;
         try
         {
             var info = new FileInfo(path);

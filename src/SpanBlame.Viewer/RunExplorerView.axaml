@@ -81,6 +81,7 @@
           <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="12">
             <TextBlock Classes="icon" FontSize="15" Foreground="{DynamicResource OnWarningContainerBrush}" Text="{x:Static v:Icons.Warning}" />
             <TextBlock Grid.Column="1" Classes="labelSm" Foreground="{DynamicResource OnWarningContainerBrush}" Text="{Binding OpenSpansText}" />
+            <!-- ReSharper disable once Xaml.StyleClassNotFound -->
             <Button Grid.Column="2" Classes="link underline" Foreground="{DynamicResource OnWarningContainerBrush}"
                     Content="Isolate" Command="{Binding IsolateOpenSpansCommand}" />
           </Grid>
@@ -94,6 +95,7 @@
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
         <TextBlock Classes="icon" FontSize="18" Foreground="{DynamicResource WarningBrush}" Text="{x:Static v:Icons.Warning}" />
         <TextBlock Grid.Column="1" Classes="bodySm wrap" Foreground="{DynamicResource OnWarningContainerBrush}" Text="{Binding HierarchyWarningText}" />
+        <!-- ReSharper disable once Xaml.StyleClassNotFound -->
         <Button Grid.Column="2" Classes="link underline" HorizontalAlignment="Right"
                 Foreground="{DynamicResource OnWarningContainerBrush}" Content="Show affected"
                 Command="{Binding ShowAffectedCommand}" />
@@ -306,9 +308,10 @@
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Parent" />
                       <Grid Grid.Column="1">
-                        <Button Classes="link underline" HorizontalAlignment="Right" Content="{Binding ParentLabel}"
-                                FontFamily="{x:Static v:Fonts.Mono}" Foreground="{DynamicResource PrimaryBrush}"
-                                IsVisible="{Binding HasParent}" Command="{Binding SelectParentCommand}" />
+                          <!-- ReSharper disable once Xaml.StyleClassNotFound -->
+                          <Button Classes="link underline" HorizontalAlignment="Right" Content="{Binding ParentLabel}"
+                                  FontFamily="{x:Static v:Fonts.Mono}" Foreground="{DynamicResource PrimaryBrush}"
+                                  IsVisible="{Binding HasParent}" Command="{Binding SelectParentCommand}" />
                         <TextBlock Classes="monoMd" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceVariantBrush}"
                                    Text="—" IsVisible="{Binding HasNoParent}" />
                       </Grid>

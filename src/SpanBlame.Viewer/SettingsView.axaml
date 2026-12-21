@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SpanBlame.Viewer.ViewModels"
-             xmlns:v="using:SpanBlame.Viewer"
              x:Class="SpanBlame.Viewer.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <ScrollViewer Background="{DynamicResource SurfaceBrush}">

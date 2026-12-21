@@ -19,7 +19,7 @@ public sealed class SpanBlameOptions
     public bool CaptureCpuSamples { get; init; } = true;
 
     /// <summary>Size of the EventPipe circular buffer in megabytes.</summary>
-    public int EventPipeBufferMB { get; init; } = 64;
+    public int EventPipeBufferMb { get; init; } = 64;
 
     /// <summary>
     /// Optional overhead budget as a percentage of the session's wall-clock time (for example, 1

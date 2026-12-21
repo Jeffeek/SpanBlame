@@ -68,6 +68,7 @@ public sealed class PreferencesTests : IDisposable
             Duration = DurationFormat.AlwaysMilliseconds,
             MaxRecentFiles = 50,
         });
+        // ReSharper disable once RedundantArgumentDefaultValue
         prefs.RecordRecent(Recent("baseline.json", 1716, 154200));
         prefs.RecordRecent(Recent("current.json", 14300, 2561000));
         store.Save(prefs);

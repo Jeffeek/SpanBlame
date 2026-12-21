@@ -11,10 +11,11 @@ public sealed class SpanCaptureTests
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);
         using var source = new ActivitySource("SpanBlame.Tests.Capture.Basic");
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         var activity = source.StartActivity("work");
         Assert.NotNull(activity);
         SpinWait.SpinUntil(() => false, 5);
-        activity!.Dispose();
+        activity.Dispose();
 
         var span = Assert.Single(session.GetSpans());
         Assert.Equal("work", span.Name);
@@ -30,12 +31,14 @@ public sealed class SpanCaptureTests
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);
         using var source = new ActivitySource("SpanBlame.Tests.Capture.Nested");
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         var root = source.StartActivity("root");
         Assert.NotNull(root);
+        // ReSharper disable once ExplicitCallerInfoArgument
         var child = source.StartActivity("child");
         Assert.NotNull(child);
-        child!.Dispose();
-        root!.Dispose();
+        child.Dispose();
+        root.Dispose();
 
         var spans = session.GetSpans();
         Assert.Equal(2, spans.Count);
@@ -55,8 +58,10 @@ public sealed class SpanCaptureTests
 
         var tasks = Enumerable.Range(0, 16).Select(i => Task.Run(() =>
         {
+            // ReSharper disable once AccessToDisposedClosure
             using (source.StartActivity($"parent-{i}"))
             {
+                // ReSharper disable once AccessToDisposedClosure
                 using (source.StartActivity($"child-{i}"))
                 {
                 }
@@ -78,6 +83,7 @@ public sealed class SpanCaptureTests
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);
         using var source = new ActivitySource("SpanBlame.Tests.Capture.Other");
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("other"))
         {
             Assert.Single(session.GetSpans());

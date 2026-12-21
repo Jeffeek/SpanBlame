@@ -6,15 +6,12 @@ namespace SpanBlame.Internal;
 /// Per-thread timelines of "which span was active on this thread at time t".
 /// Written by the thread whose execution context changed; read by the EventPipe consumer.
 /// </summary>
-internal sealed class ThreadTimelines
+internal sealed class ThreadTimelines(int capacity)
 {
     private readonly ConcurrentDictionary<int, ThreadTimeline> _byThread = new();
-    private readonly int _capacity;
-
-    public ThreadTimelines(int capacity) => _capacity = capacity;
 
     public void Record(int osThreadId, long timestamp, long spanId)
-        => _byThread.GetOrAdd(osThreadId, id => new ThreadTimeline(_capacity)).Record(timestamp, spanId);
+        => _byThread.GetOrAdd(osThreadId, _ => new ThreadTimeline(capacity)).Record(timestamp, spanId);
 
     public long Resolve(int osThreadId, long timestamp)
         => _byThread.TryGetValue(osThreadId, out var timeline) ? timeline.Resolve(timestamp) : 0;

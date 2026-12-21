@@ -28,7 +28,10 @@ public partial class RunExplorerView : UserControl
 
     private void OnFocusSearch() => SearchBox.Focus();
 
+    // ReSharper disable once UnusedMember.Local
+    // ReSharper disable UnusedParameter.Local
     private void OnClearWindow(object? sender, PointerPressedEventArgs e)
+        // ReSharper restore UnusedParameter.Local
     {
         if (_vm is not null)
         {
@@ -36,9 +39,17 @@ public partial class RunExplorerView : UserControl
         }
     }
 
-    private void OnRollupsTab(object? sender, PointerPressedEventArgs e) => SelectTab(0);
+    // ReSharper disable once UnusedMember.Local
+    // ReSharper disable UnusedParameter.Local
+    private void OnRollupsTab(object? sender, PointerPressedEventArgs e) =>
+    // ReSharper restore UnusedParameter.Local
+        SelectTab(0);
 
-    private void OnTopTab(object? sender, PointerPressedEventArgs e) => SelectTab(1);
+    // ReSharper disable once UnusedMember.Local
+    // ReSharper disable UnusedParameter.Local
+    private void OnTopTab(object? sender, PointerPressedEventArgs e) =>
+        // ReSharper restore UnusedParameter.Local
+        SelectTab(1);
 
     private void SelectTab(int index)
     {
@@ -48,6 +59,8 @@ public partial class RunExplorerView : UserControl
         }
     }
 
+    // ReSharper disable once UnusedMember.Local
+    // ReSharper disable once UnusedParameter.Local
     private void OnRowClick(object? sender, PointerPressedEventArgs e)
     {
         switch (sender)

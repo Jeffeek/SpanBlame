@@ -90,6 +90,7 @@ public sealed class TimelineViewportTests
     public void RulerTicks_AreEvenlySpacedAcrossWindow()
     {
         var viewport = new TimelineViewport(Ms(15.42));
+        // ReSharper disable once RedundantArgumentDefaultValue
         var ticks = viewport.GetRulerTicks(3);
 
         Assert.Equal(4, ticks.Count);
@@ -133,6 +134,7 @@ public sealed class TimelineViewportTests
         Assert.Equal(TimeSpan.Zero, viewport.Start);
         Assert.Equal(TimeSpan.Zero, viewport.End);
         Assert.Equal(0, viewport.FractionAt(TimeSpan.Zero));
+        // ReSharper disable once RedundantArgumentDefaultValue
         Assert.Equal(4, viewport.GetRulerTicks(3).Count);
         Assert.Equal(TimeSpan.Zero, viewport.TimeAtFraction(0.5));
     }

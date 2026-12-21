@@ -34,6 +34,8 @@ public partial class CompareView : UserControl
         }
     }
 
+    // ReSharper disable once UnusedMember.Local
+    // ReSharper disable once UnusedParameter.Local
     private void OnRowClick(object? sender, PointerPressedEventArgs e)
     {
         if (sender is Control { DataContext: DiffRowViewModel row })

@@ -6,7 +6,8 @@ using SpanBlame.Viewer.Core;
 namespace SpanBlame.Viewer.ViewModels;
 
 /// <summary>Compare: baseline and current slots, identity key, sorted diff table, and diff inspector.</summary>
-public sealed partial class CompareViewModel : TabViewModel, IShortcutTarget
+public sealed partial class CompareViewModel(ViewerShellViewModel shell)
+    : TabViewModel(TabKind.Compare, "Compare", TabIcon.Compare, closeable: false), IShortcutTarget
 {
     private static readonly string[] _identityLabels = [.. IdentityOptions.All.Select(static o => o.Label)];
 
@@ -40,19 +41,12 @@ public sealed partial class CompareViewModel : TabViewModel, IShortcutTarget
         nameof(IsAllocatedSortActive),
     ];
 
-    private readonly ViewerShellViewModel _shell;
     private List<RunDocument> _documents = [];
     private List<string> _documentLabels = [];
     private IReadOnlyList<DiffRow> _rows = [];
     private DiffRowViewModel? _selectedRow;
     private bool _suppressPickers;
     private int _version;
-
-    public CompareViewModel(ViewerShellViewModel shell)
-        : base(TabKind.Compare, "Compare", TabIcon.Compare, closeable: false)
-    {
-        _shell = shell;
-    }
 
     /// <summary>Raised after keyboard navigation moves the selected row.</summary>
     public event Action? SelectionMoved;
@@ -136,21 +130,21 @@ public sealed partial class CompareViewModel : TabViewModel, IShortcutTarget
         entry => entry.CountDelta);
 
     public DiffMetricRowViewModel DurationMetric => BuildMetric("Duration",
-        entry => ValueFormatter.FormatDuration(entry.Baseline.Duration, _shell.Settings.Duration),
-        entry => ValueFormatter.FormatDuration(entry.Current.Duration, _shell.Settings.Duration),
-        entry => ValueFormatter.FormatDeltaDuration(entry.DurationDelta, _shell.Settings.Duration),
+        entry => ValueFormatter.FormatDuration(entry.Baseline.Duration, shell.Settings.Duration),
+        entry => ValueFormatter.FormatDuration(entry.Current.Duration, shell.Settings.Duration),
+        entry => ValueFormatter.FormatDeltaDuration(entry.DurationDelta, shell.Settings.Duration),
         entry => entry.DurationDelta.Ticks);
 
     public DiffMetricRowViewModel CpuMetric => BuildMetric("CPU time",
-        entry => ValueFormatter.FormatDuration(entry.Baseline.CpuTime, _shell.Settings.Duration),
-        entry => ValueFormatter.FormatDuration(entry.Current.CpuTime, _shell.Settings.Duration),
-        entry => ValueFormatter.FormatDeltaDuration(entry.CpuTimeDelta, _shell.Settings.Duration),
+        entry => ValueFormatter.FormatDuration(entry.Baseline.CpuTime, shell.Settings.Duration),
+        entry => ValueFormatter.FormatDuration(entry.Current.CpuTime, shell.Settings.Duration),
+        entry => ValueFormatter.FormatDeltaDuration(entry.CpuTimeDelta, shell.Settings.Duration),
         entry => entry.CpuTimeDelta.Ticks);
 
     public DiffMetricRowViewModel AllocatedMetric => BuildMetric("Allocated",
-        entry => ValueFormatter.FormatBytes(entry.Baseline.AllocatedBytes, _shell.Settings.Bytes),
-        entry => ValueFormatter.FormatBytes(entry.Current.AllocatedBytes, _shell.Settings.Bytes),
-        entry => ValueFormatter.FormatDeltaBytes(entry.AllocatedBytesDelta, _shell.Settings.Bytes),
+        entry => ValueFormatter.FormatBytes(entry.Baseline.AllocatedBytes, shell.Settings.Bytes),
+        entry => ValueFormatter.FormatBytes(entry.Current.AllocatedBytes, shell.Settings.Bytes),
+        entry => ValueFormatter.FormatDeltaBytes(entry.AllocatedBytesDelta, shell.Settings.Bytes),
         entry => entry.AllocatedBytesDelta);
 
     public string IdentityHeaderText => Header($"Identity ({Identity.Label})", DiffSortColumn.Identity);
@@ -212,7 +206,7 @@ public sealed partial class CompareViewModel : TabViewModel, IShortcutTarget
 
     public void RefreshDocuments()
     {
-        var documents = new List<RunDocument>(_shell.GetOpenDocuments());
+        var documents = new List<RunDocument>(shell.GetOpenDocuments());
         if (Baseline is not null && !documents.Contains(Baseline))
         {
             documents.Add(Baseline);
@@ -239,6 +233,7 @@ public sealed partial class CompareViewModel : TabViewModel, IShortcutTarget
         OnComparisonInputChanged();
     }
 
+    // ReSharper disable once MemberCanBePrivate.Global
     public async Task RecomputeAsync()
     {
         var baseline = Baseline;
@@ -328,10 +323,10 @@ public sealed partial class CompareViewModel : TabViewModel, IShortcutTarget
     }
 
     [RelayCommand]
-    private Task ChooseBaselineAsync() => _shell.ChooseCompareSlotAsync(baselineSlot: true);
+    private Task ChooseBaselineAsync() => shell.ChooseCompareSlotAsync(baselineSlot: true);
 
     [RelayCommand]
-    private Task ChooseCurrentAsync() => _shell.ChooseCompareSlotAsync(baselineSlot: false);
+    private Task ChooseCurrentAsync() => shell.ChooseCompareSlotAsync(baselineSlot: false);
 
     [RelayCommand]
     private void Sort(DiffSortColumn column)
@@ -376,10 +371,13 @@ public sealed partial class CompareViewModel : TabViewModel, IShortcutTarget
         }
     }
 
+    // ReSharper disable once UnusedParameterInPartialMethod
     partial void OnComputingChanged(bool value) => RaiseTableState();
 
+    // ReSharper disable once UnusedParameterInPartialMethod
     partial void OnSortColumnChanged(DiffSortColumn value) => RaiseHeaders();
 
+    // ReSharper disable once UnusedParameterInPartialMethod
     partial void OnSortDescendingChanged(bool value) => RaiseHeaders();
 
     partial void OnBaselineIndexChanged(int value)
@@ -464,9 +462,6 @@ public sealed partial class CompareViewModel : TabViewModel, IShortcutTarget
         OnComparisonInputChanged();
     }
 
-    private static DeltaDirection DirectionOf(long value)
-        => value > 0 ? DeltaDirection.Regression : value < 0 ? DeltaDirection.Improvement : DeltaDirection.Neutral;
-
     private void OnComparisonInputChanged()
     {
         _rows = [];
@@ -502,7 +497,7 @@ public sealed partial class CompareViewModel : TabViewModel, IShortcutTarget
         RowItems.Clear();
         foreach (var row in _rows)
         {
-            RowItems.Add(new DiffRowViewModel(row, _shell.Settings, SelectRow));
+            RowItems.Add(new DiffRowViewModel(row, shell.Settings, SelectRow));
         }
 
         var selected = selectedIdentity is null
@@ -569,7 +564,7 @@ public sealed partial class CompareViewModel : TabViewModel, IShortcutTarget
         => text + (SortColumn == column ? (SortDescending ? " ↓" : " ↑") : string.Empty);
 
     private string DocLabel(RunDocument doc)
-        => $"{doc.FileName} · {ValueFormatter.FormatDuration(doc.Analysis.Summary.TotalDuration, _shell.Settings.Duration)}";
+        => $"{doc.FileName} · {ValueFormatter.FormatDuration(doc.Analysis.Summary.TotalDuration, shell.Settings.Duration)}";
 
     private RunDocument? IndexDoc(int index)
         => index >= 0 && index < _documents.Count ? _documents[index] : null;
@@ -612,7 +607,7 @@ public sealed partial class CompareViewModel : TabViewModel, IShortcutTarget
     private void JumpTo(RunDocument document, SpanDiffEntry entry)
     {
         var query = DiffRows.FilterQueryFor(entry.Identity, Identity.Parts);
-        _shell.JumpToExplorer(document, query);
+        shell.JumpToExplorer(document, query);
     }
 
     private void RaiseTableState()

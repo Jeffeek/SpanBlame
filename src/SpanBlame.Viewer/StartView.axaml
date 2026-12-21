@@ -60,8 +60,8 @@
           <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Shortcuts" />
           <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="4">
             <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Ctrl+O · Open snapshot" />
-            <TextBlock Grid.Column="1" Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Ctrl+Shift+O · Compare" />
-            <TextBlock Grid.Row="1" Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Ctrl+Tab · Switch tab" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Ctrl+Shift+O · Compare" />
+            <TextBlock Grid.Row="1" Grid.Column="0" Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Ctrl+Tab · Switch tab" />
             <TextBlock Grid.Row="1" Grid.Column="1" Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Ctrl+, · Settings" />
           </Grid>
         </StackPanel>

@@ -19,6 +19,7 @@ public sealed class AttributionTests
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);
         using var source = new ActivitySource("SpanBlame.Tests.Attribution.SameThread");
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
             AllocateOnCurrentThread(session, 4096);
@@ -35,6 +36,7 @@ public sealed class AttributionTests
         using var source = new ActivitySource("SpanBlame.Tests.Attribution.Hop");
         var ct = TestContext.Current.CancellationToken;
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
             await Task.Run(() => AllocateOnCurrentThread(session, 2048), ct);
@@ -51,6 +53,7 @@ public sealed class AttributionTests
         using var source = new ActivitySource("SpanBlame.Tests.Attribution.Yield");
         var ct = TestContext.Current.CancellationToken;
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
             await Task.Yield();
@@ -70,10 +73,12 @@ public sealed class AttributionTests
         using var source = new ActivitySource("SpanBlame.Tests.Attribution.NestedAsync");
         var ct = TestContext.Current.CancellationToken;
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("root"))
         {
             await Task.Run(() =>
             {
+                // ReSharper disable once ExplicitCallerInfoArgument
                 using (source.StartActivity("child"))
                 {
                     AllocateOnCurrentThread(session, 100);
@@ -94,6 +99,7 @@ public sealed class AttributionTests
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);
         using var source = new ActivitySource("SpanBlame.Tests.Attribution.Stopped");
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
             AllocateOnCurrentThread(session, 1024);
@@ -134,6 +140,7 @@ public sealed class AttributionTests
         using var source = new ActivitySource("SpanBlame.Tests.Attribution.Early");
 
         var before = Stopwatch.GetTimestamp();
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
             session.RecordAllocation(OsThread.GetCurrentThreadId(), before, 777);
@@ -149,7 +156,9 @@ public sealed class AttributionTests
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);
         using var source = new ActivitySource("SpanBlame.Tests.Attribution.OutOfOrder");
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         var outer = source.StartActivity("outer");
+        // ReSharper disable once ExplicitCallerInfoArgument
         var inner = source.StartActivity("inner");
         outer!.Stop();
         inner!.Stop();
@@ -168,6 +177,7 @@ public sealed class AttributionTests
         using var source = new ActivitySource("SpanBlame.Tests.Attribution.MultiHop");
         var ct = TestContext.Current.CancellationToken;
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
             await Task.Run(() => AllocateOnCurrentThread(session, 100), ct);
@@ -189,6 +199,7 @@ public sealed class AttributionTests
 
         try
         {
+            // ReSharper disable once ExplicitCallerInfoArgument
             using (source.StartActivity("work"))
             {
                 AllocateOnCurrentThread(session, 128);
@@ -211,6 +222,7 @@ public sealed class AttributionTests
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);
         using var source = new ActivitySource("SpanBlame.Tests.Attribution.CpuTime");
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
             CpuSampleOnCurrentThread(session, Stopwatch.Frequency / 100);
@@ -227,6 +239,7 @@ public sealed class AttributionTests
         using var source = new ActivitySource("SpanBlame.Tests.Attribution.Cpu");
         var ct = TestContext.Current.CancellationToken;
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
             await Task.Run(() => CpuSampleOnCurrentThread(session, 100), ct);

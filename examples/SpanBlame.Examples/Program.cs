@@ -41,10 +41,12 @@ static async Task<SpanBlameSnapshot> CaptureAsync(int workDelayMs)
     {
         using var source = new ActivitySource("SpanBlame.Examples");
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("GET /orders", ActivityKind.Server))
         {
             await Task.Run(async () =>
             {
+                // ReSharper disable once ExplicitCallerInfoArgument
                 using (source.StartActivity("db.query"))
                 {
                     var buffer = new byte[256 * 1024];

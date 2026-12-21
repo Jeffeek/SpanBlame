@@ -18,16 +18,16 @@ namespace SpanBlame.Internal;
 /// </remarks>
 internal sealed class EventPipeCollector : IDisposable
 {
-    private const string RuntimeProviderName = "Microsoft-Windows-DotNETRuntime";
-    private const string SampleProfilerProviderName = "Microsoft-DotNETCore-SampleProfiler";
-    private const long GcKeyword = 0x1;
-    private const int GcAllocationTickEventId = 10;
+    private const string _runtimeProviderName = "Microsoft-Windows-DotNETRuntime";
+    private const string _sampleProfilerProviderName = "Microsoft-DotNETCore-SampleProfiler";
+    private const long _gcKeyword = 0x1;
+    private const int _gcAllocationTickEventId = 10;
 
-    private static readonly Guid s_runtimeProviderGuid = new("e13c0d23-ccbc-4e12-931b-d9cc2eee27e4");
-    private static readonly Guid s_sampleProfilerProviderGuid = new("3c530d44-97ae-513a-1e6d-783e8f8e03a9");
+    private static readonly Guid _sRuntimeProviderGuid = new("e13c0d23-ccbc-4e12-931b-d9cc2eee27e4");
+    private static readonly Guid _sSampleProfilerProviderGuid = new("3c530d44-97ae-513a-1e6d-783e8f8e03a9");
 
     // The sample profiler fires roughly once per millisecond; each sample is charged as that interval.
-    private static readonly long s_sampleIntervalTicks = Stopwatch.Frequency / 1000;
+    private static readonly long _sSampleIntervalTicks = Stopwatch.Frequency / 1000;
 
     private readonly SpanBlameSession _session;
     private readonly EventPipeSession _eventPipeSession;
@@ -47,16 +47,16 @@ internal sealed class EventPipeCollector : IDisposable
         if (_captureAllocations)
         {
             // GCAllocationTick is emitted at Verbose level; Informational filters it out.
-            providers.Add(new EventPipeProvider(RuntimeProviderName, EventLevel.Verbose, keywords: GcKeyword));
+            providers.Add(new EventPipeProvider(_runtimeProviderName, EventLevel.Verbose, keywords: _gcKeyword));
         }
 
         if (_captureCpuSamples)
         {
-            providers.Add(new EventPipeProvider(SampleProfilerProviderName, EventLevel.Informational, keywords: 0));
+            providers.Add(new EventPipeProvider(_sampleProfilerProviderName, EventLevel.Informational, keywords: 0));
         }
 
         var client = new DiagnosticsClient(Environment.ProcessId);
-        _eventPipeSession = client.StartEventPipeSession(providers, requestRundown: false, circularBufferMB: options.EventPipeBufferMB);
+        _eventPipeSession = client.StartEventPipeSession(providers, requestRundown: false, circularBufferMB: options.EventPipeBufferMb);
         _source = new EventPipeEventSource(_eventPipeSession.EventStream);
         _source.AllEvents += OnAnyEvent;
 
@@ -111,8 +111,8 @@ internal sealed class EventPipeCollector : IDisposable
 
         var start = _session.BeginCallback();
         if (_captureAllocations
-            && data.ProviderGuid == s_runtimeProviderGuid
-            && (int)data.ID == GcAllocationTickEventId)
+            && data.ProviderGuid == _sRuntimeProviderGuid
+            && (int)data.ID == _gcAllocationTickEventId)
         {
             var bytes = ReadAllocationBytes(data);
             if (bytes > 0)
@@ -121,10 +121,10 @@ internal sealed class EventPipeCollector : IDisposable
             }
         }
         else if (_captureCpuSamples
-            && (data.ProviderGuid == s_sampleProfilerProviderGuid
-                || string.Equals(data.ProviderName, SampleProfilerProviderName, StringComparison.Ordinal)))
+            && (data.ProviderGuid == _sSampleProfilerProviderGuid
+                || string.Equals(data.ProviderName, _sampleProfilerProviderName, StringComparison.Ordinal)))
         {
-            _session.RecordCpuSample(data.ThreadID, GetTimestampQpc(data), s_sampleIntervalTicks);
+            _session.RecordCpuSample(data.ThreadID, GetTimestampQpc(data), _sSampleIntervalTicks);
         }
 
         _session.EndCallback(start);

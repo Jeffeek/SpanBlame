@@ -6,11 +6,14 @@ namespace SpanBlame;
 /// <summary>Run-to-run comparison of two snapshots, grouped by span identity.</summary>
 public sealed class SpanBlameDiff
 {
-    private const int CurrentVersion = 1;
-    private const string PathSeparator = " > ";
-    private const SpanIdentityParts AllParts = SpanIdentityParts.NamePath | SpanIdentityParts.TraceId | SpanIdentityParts.Source;
+    private const int _currentVersion = 1;
+    private const string _pathSeparator = " > ";
+    private const SpanIdentityParts _allParts = SpanIdentityParts.NamePath | SpanIdentityParts.TraceId | SpanIdentityParts.Source;
 
-    private SpanBlameDiff(IReadOnlyList<SpanDiffEntry> entries) => Entries = entries;
+    private SpanBlameDiff(IReadOnlyList<SpanDiffEntry> entries)
+    {
+        Entries = entries;
+    }
 
     /// <summary>
     /// Comparison entries ordered by <see cref="SpanDiffEntry.DurationDelta"/> descending, then by
@@ -38,7 +41,7 @@ public sealed class SpanBlameDiff
     {
         ArgumentNullException.ThrowIfNull(baseline);
         ArgumentNullException.ThrowIfNull(current);
-        if (parts == 0 || (parts & ~AllParts) != 0)
+        if (parts == 0 || (parts & ~_allParts) != 0)
         {
             throw new ArgumentOutOfRangeException(nameof(parts), parts, "SpanIdentityParts must be a non-empty combination of NamePath, TraceId, and Source.");
         }
@@ -169,7 +172,7 @@ public sealed class SpanBlameDiff
             elements.Insert(0, span.TraceId.ToHexString());
         }
 
-        return string.Join(PathSeparator, elements);
+        return string.Join(_pathSeparator, elements);
     }
 
     private static SpanRecord? NextParent(SpanRecord span, Dictionary<long, SpanRecord> byId)
@@ -179,7 +182,7 @@ public sealed class SpanBlameDiff
     {
         return new SpanDiffDto
         {
-            Version = CurrentVersion,
+            Version = _currentVersion,
             Entries =
             [
                 .. Entries.Select(static e => new SpanDiffEntryDto
@@ -205,7 +208,7 @@ public sealed class SpanBlameDiff
 
     private static SpanBlameDiff FromDto(SpanDiffDto dto)
     {
-        if (dto.Version != CurrentVersion)
+        if (dto.Version != _currentVersion)
         {
             throw new NotSupportedException($"Unsupported diff version {dto.Version}.");
         }

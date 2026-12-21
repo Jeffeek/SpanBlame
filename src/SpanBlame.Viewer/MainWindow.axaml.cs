@@ -84,7 +84,7 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        var focused = GetTopLevel(this)?.FocusManager.GetFocusedElement();
         if (focused is TextBox or ComboBox)
         {
             return;

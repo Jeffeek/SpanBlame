@@ -11,7 +11,7 @@ public sealed class SpanBlameSession : IDisposable
 {
     // The budget is evaluated only after the session has run this long, so a startup burst of
     // callbacks cannot trip the guard before the overhead ratio means anything.
-    private static readonly long s_guardMinWindowTicks = Stopwatch.Frequency / 4;
+    private static readonly long _sGuardMinWindowTicks = Stopwatch.Frequency / 4;
 
     private readonly SpanLedger _ledger;
     private readonly ThreadTimelines _timelines;
@@ -90,7 +90,7 @@ public sealed class SpanBlameSession : IDisposable
         }
 
         var sessionElapsed = Stopwatch.GetTimestamp() - _startTimestamp;
-        if (sessionElapsed >= s_guardMinWindowTicks
+        if (sessionElapsed >= _sGuardMinWindowTicks
             && total * 100.0 > budget * sessionElapsed
             && Interlocked.Exchange(ref _overheadBudgetExceeded, 1) == 0)
         {

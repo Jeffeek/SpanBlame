@@ -7,7 +7,7 @@ using SpanBlame.Viewer.ViewModels;
 
 namespace SpanBlame.Viewer;
 
-public sealed partial class App : Application, IThemeService
+public sealed class App : Application, IThemeService
 {
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 

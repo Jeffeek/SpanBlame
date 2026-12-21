@@ -451,6 +451,7 @@ public sealed partial class RunExplorerViewModel : ObservableObject, IShortcutTa
     [RelayCommand]
     private void CloseTab() => _shell.CloseTab(_runTab);
 
+    // ReSharper disable once UnusedParameterInPartialMethod
     partial void OnQueryChanged(string value)
     {
         if (!_suppressFilter)
@@ -459,6 +460,7 @@ public sealed partial class RunExplorerViewModel : ObservableObject, IShortcutTa
         }
     }
 
+    // ReSharper disable once UnusedParameterInPartialMethod
     partial void OnKindIndexChanged(int value)
     {
         if (!_suppressFilter)
@@ -467,6 +469,7 @@ public sealed partial class RunExplorerViewModel : ObservableObject, IShortcutTa
         }
     }
 
+    // ReSharper disable once UnusedParameterInPartialMethod
     partial void OnOpenOnlyChanged(bool value)
     {
         if (!_suppressFilter)
@@ -475,6 +478,7 @@ public sealed partial class RunExplorerViewModel : ObservableObject, IShortcutTa
         }
     }
 
+    // ReSharper disable once UnusedParameterInPartialMethod
     partial void OnAffectedOnlyChanged(bool value)
     {
         if (!_suppressFilter)
@@ -483,6 +487,7 @@ public sealed partial class RunExplorerViewModel : ObservableObject, IShortcutTa
         }
     }
 
+    // ReSharper disable once UnusedParameterInPartialMethod
     partial void OnRangeChanged(TimeRange? value)
     {
         if (!_suppressFilter)
@@ -491,8 +496,10 @@ public sealed partial class RunExplorerViewModel : ObservableObject, IShortcutTa
         }
     }
 
+    // ReSharper disable once UnusedParameterInPartialMethod
     partial void OnBottomTabChanged(int value) => RebuildBottom();
 
+    // ReSharper disable once UnusedParameterInPartialMethod
     partial void OnMetricChanged(SpanCostMetric value) => RebuildBottom();
 
     private void Zoom(double factor)
@@ -626,35 +633,23 @@ public sealed partial class RunExplorerViewModel : ObservableObject, IShortcutTa
 }
 
 /// <summary>One row in the Rollups table.</summary>
-public sealed partial class RollupRowViewModel : ObservableObject
+public sealed partial class RollupRowViewModel(RollupRow row, ViewerSettings settings, Action onSelect) : ObservableObject
 {
-    public RollupRowViewModel(RollupRow row, ViewerSettings settings, Action onSelect)
-    {
-        Name = row.Name;
-        CountText = ValueFormatter.FormatCount(row.Count);
-        DurationIsOpen = row.HasOpenSpans;
-        DurationText = row.HasOpenSpans ? "open" : ValueFormatter.FormatDuration(row.TotalDuration, settings.Duration);
-        CpuText = ValueFormatter.FormatDuration(row.TotalCpuTime, settings.Duration);
-        AllocatedText = ValueFormatter.FormatBytes(row.TotalAllocatedBytes, settings.Bytes);
-        RowHeight = settings.RowHeight;
-        SelectCommand = new RelayCommand(onSelect);
-    }
+    public string Name { get; } = row.Name;
 
-    public string Name { get; }
+    public string CountText { get; } = ValueFormatter.FormatCount(row.Count);
 
-    public string CountText { get; }
+    public string DurationText { get; } = row.HasOpenSpans ? "open" : ValueFormatter.FormatDuration(row.TotalDuration, settings.Duration);
 
-    public string DurationText { get; }
+    public bool DurationIsOpen { get; } = row.HasOpenSpans;
 
-    public bool DurationIsOpen { get; }
+    public string CpuText { get; } = ValueFormatter.FormatDuration(row.TotalCpuTime, settings.Duration);
 
-    public string CpuText { get; }
+    public string AllocatedText { get; } = ValueFormatter.FormatBytes(row.TotalAllocatedBytes, settings.Bytes);
 
-    public string AllocatedText { get; }
+    public double RowHeight { get; } = settings.RowHeight;
 
-    public double RowHeight { get; }
-
-    public IRelayCommand SelectCommand { get; }
+    public IRelayCommand SelectCommand { get; } = new RelayCommand(onSelect);
 
     [ObservableProperty]
     private bool _isSelected;

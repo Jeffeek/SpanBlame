@@ -25,7 +25,8 @@ public sealed class DashedOutline : Control
             return;
         }
 
-        var pen = new Pen(Stroke, 1, new DashStyle(new double[] { 4, 4 }, 0));
+        var pen = new Pen(Stroke, 1, new DashStyle([4, 4], 0));
+        // ReSharper disable once RedundantArgumentDefaultValue
         context.DrawRectangle(pen, new Rect(Bounds.Size), 0);
     }
 }

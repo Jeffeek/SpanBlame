@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
-using Avalonia.Reactive;
 using SpanBlame.Viewer.Core;
 using SpanBlame.Viewer.ViewModels;
 
@@ -49,17 +48,17 @@ public sealed class ThemeBrushConverter : IValueConverter
         _whenFalse = whenFalse;
     }
 
-    public object Convert(object? value, global::System.Type targetType, object? parameter, CultureInfo culture)
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         => ThemeBrushes.Live(value is true ? _whenTrue : _whenFalse);
 
-    public object ConvertBack(object? value, global::System.Type targetType, object? parameter, CultureInfo culture)
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => BindingOperations.DoNothing;
 }
 
 /// <summary>Duration cell: open spans warn, selected rows use container ink.</summary>
 public sealed class DurationCellConverter : IMultiValueConverter
 {
-    public object Convert(IList<object?> values, global::System.Type targetType, object? parameter, CultureInfo culture)
+    public object Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
     {
         var open = values.Count > 0 && values[0] is true;
         var selected = values.Count > 1 && values[1] is true;
@@ -71,7 +70,7 @@ public sealed class DurationCellConverter : IMultiValueConverter
 /// <summary>Maps a delta direction to its themed text brush.</summary>
 public sealed class DeltaTextConverter : IValueConverter
 {
-    public object Convert(object? value, global::System.Type targetType, object? parameter, CultureInfo culture)
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         => ThemeBrushes.Live(value switch
         {
             DeltaDirection.Regression => "RegressionBrush",
@@ -79,14 +78,14 @@ public sealed class DeltaTextConverter : IValueConverter
             _ => "OnSurfaceVariantBrush",
         });
 
-    public object ConvertBack(object? value, global::System.Type targetType, object? parameter, CultureInfo culture)
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => BindingOperations.DoNothing;
 }
 
 /// <summary>Badge background for a delta direction (regression container, neutral surface).</summary>
 public sealed class DeltaBadgeBackgroundConverter : IValueConverter
 {
-    public object Convert(object? value, global::System.Type targetType, object? parameter, CultureInfo culture)
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         => ThemeBrushes.Live(value switch
         {
             DeltaDirection.Regression => "RegressionContainerBrush",
@@ -94,14 +93,14 @@ public sealed class DeltaBadgeBackgroundConverter : IValueConverter
             _ => "SurfaceContainerHighBrush",
         });
 
-    public object ConvertBack(object? value, global::System.Type targetType, object? parameter, CultureInfo culture)
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => BindingOperations.DoNothing;
 }
 
 /// <summary>Badge foreground for a delta direction.</summary>
 public sealed class DeltaBadgeForegroundConverter : IValueConverter
 {
-    public object Convert(object? value, global::System.Type targetType, object? parameter, CultureInfo culture)
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         => ThemeBrushes.Live(value switch
         {
             DeltaDirection.Regression => "OnRegressionContainerBrush",
@@ -109,7 +108,7 @@ public sealed class DeltaBadgeForegroundConverter : IValueConverter
             _ => "OnSurfaceVariantBrush",
         });
 
-    public object ConvertBack(object? value, global::System.Type targetType, object? parameter, CultureInfo culture)
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => BindingOperations.DoNothing;
 }
 

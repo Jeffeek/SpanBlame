@@ -9,7 +9,7 @@ namespace SpanBlame;
 /// </summary>
 public sealed class SpanBlameSnapshot
 {
-    private const int CurrentVersion = 1;
+    private const int _currentVersion = 1;
     private readonly Dictionary<long, SpanRecord> _byId;
 
     internal SpanBlameSnapshot(IReadOnlyList<SpanRecord> spans, long stopwatchFrequency)
@@ -174,7 +174,7 @@ public sealed class SpanBlameSnapshot
     {
         return new SpanSnapshotDto
         {
-            Version = CurrentVersion,
+            Version = _currentVersion,
             StopwatchFrequency = StopwatchFrequency,
             Spans =
             [
@@ -199,7 +199,7 @@ public sealed class SpanBlameSnapshot
 
     private static SpanBlameSnapshot FromDto(SpanSnapshotDto dto)
     {
-        if (dto.Version != CurrentVersion)
+        if (dto.Version != _currentVersion)
         {
             throw new NotSupportedException($"Unsupported snapshot version {dto.Version}.");
         }

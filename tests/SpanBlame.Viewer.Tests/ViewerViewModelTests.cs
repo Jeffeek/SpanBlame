@@ -213,7 +213,9 @@ public sealed class ViewerViewModelTests : IDisposable
         var path = WriteSnapshot(
             "edge.json",
             Span(1, 0, "root", 0, 10000),
+            // ReSharper disable RedundantArgumentDefaultValue
             new TestSnapshots.SpanSpec(2, 1, "open.span", "Bus", "Producer", 5000, 0, 0, 0, 0),
+            // ReSharper restore RedundantArgumentDefaultValue
             Span(3, 1, "traced.span", 2000, 1000, traceId: trace));
         var shell = CreateShell();
         await shell.OpenPathsAsync([path]);

@@ -30,6 +30,7 @@ public sealed class OverheadGuardTests
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);
         using var source = new ActivitySource("SpanBlame.Tests.Overhead.Disabled");
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
         }
@@ -44,6 +45,7 @@ public sealed class OverheadGuardTests
         using var session = SpanBlameSession.Start(SpansOnly(100));
         using var source = new ActivitySource("SpanBlame.Tests.Overhead.Measured");
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
         }
@@ -57,13 +59,14 @@ public sealed class OverheadGuardTests
     {
         using var session = SpanBlameSession.Start(SpansOnly(0));
         using var source = new ActivitySource("SpanBlame.Tests.Overhead.Trip");
-        var ct = TestContext.Current.CancellationToken;
 
         var deadline = Stopwatch.GetTimestamp() + Stopwatch.Frequency;
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
             while (!session.OverheadBudgetExceeded && Stopwatch.GetTimestamp() < deadline)
             {
+                // ReSharper disable once ExplicitCallerInfoArgument
                 using (source.StartActivity("iteration"))
                 {
                 }
@@ -75,6 +78,7 @@ public sealed class OverheadGuardTests
         Assert.True(session.OverheadBudgetExceeded);
 
         var captured = session.GetSpans().Count;
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("after"))
         {
         }
@@ -86,8 +90,6 @@ public sealed class OverheadGuardTests
     [Theory]
     [InlineData(-1)]
     [InlineData(double.NaN)]
-    public void InvalidBudget_Throws(double maxOverheadPercent)
-    {
+    public void InvalidBudget_Throws(double maxOverheadPercent) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => SpanBlameSession.Start(SpansOnly(maxOverheadPercent)));
-    }
 }

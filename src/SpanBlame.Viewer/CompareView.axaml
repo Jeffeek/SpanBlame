@@ -193,29 +193,29 @@
 
                 <Grid ColumnDefinitions="*,78,78,112" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
                   <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Metric" />
-                  <TextBlock Grid.Column="1" Classes="labelSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Baseline" />
-                  <TextBlock Grid.Column="2" Classes="labelSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Current" />
-                  <TextBlock Grid.Column="3" Classes="labelSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Delta" />
+                  <TextBlock Grid.Row="0" Grid.Column="1" Classes="labelSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Baseline" />
+                  <TextBlock Grid.Row="0" Grid.Column="2" Classes="labelSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Current" />
+                  <TextBlock Grid.Row="0" Grid.Column="3" Classes="labelSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Delta" />
 
-                  <TextBlock Grid.Row="1" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CountMetric.Label}" />
+                  <TextBlock Grid.Row="1" Grid.Column="0" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CountMetric.Label}" />
                   <TextBlock Grid.Row="1" Grid.Column="1" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CountMetric.BaselineText}" />
                   <TextBlock Grid.Row="1" Grid.Column="2" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CountMetric.CurrentText}" />
                   <TextBlock Grid.Row="1" Grid.Column="3" Classes="monoSm" TextAlignment="Right"
                              Foreground="{Binding CountMetric.Direction, Converter={x:Static v:Conv.DeltaText}}" Text="{Binding CountMetric.DeltaText}" />
 
-                  <TextBlock Grid.Row="2" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding DurationMetric.Label}" />
+                  <TextBlock Grid.Row="2" Grid.Column="0" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding DurationMetric.Label}" />
                   <TextBlock Grid.Row="2" Grid.Column="1" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding DurationMetric.BaselineText}" />
                   <TextBlock Grid.Row="2" Grid.Column="2" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding DurationMetric.CurrentText}" />
                   <TextBlock Grid.Row="2" Grid.Column="3" Classes="monoSm" TextAlignment="Right"
                              Foreground="{Binding DurationMetric.Direction, Converter={x:Static v:Conv.DeltaText}}" Text="{Binding DurationMetric.DeltaText}" />
 
-                  <TextBlock Grid.Row="3" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CpuMetric.Label}" />
+                  <TextBlock Grid.Row="3" Grid.Column="0" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CpuMetric.Label}" />
                   <TextBlock Grid.Row="3" Grid.Column="1" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CpuMetric.BaselineText}" />
                   <TextBlock Grid.Row="3" Grid.Column="2" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CpuMetric.CurrentText}" />
                   <TextBlock Grid.Row="3" Grid.Column="3" Classes="monoSm" TextAlignment="Right"
                              Foreground="{Binding CpuMetric.Direction, Converter={x:Static v:Conv.DeltaText}}" Text="{Binding CpuMetric.DeltaText}" />
 
-                  <TextBlock Grid.Row="4" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding AllocatedMetric.Label}" />
+                  <TextBlock Grid.Row="4" Grid.Column="0" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding AllocatedMetric.Label}" />
                   <TextBlock Grid.Row="4" Grid.Column="1" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding AllocatedMetric.BaselineText}" />
                   <TextBlock Grid.Row="4" Grid.Column="2" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding AllocatedMetric.CurrentText}" />
                   <TextBlock Grid.Row="4" Grid.Column="3" Classes="monoSm" TextAlignment="Right"

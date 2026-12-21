@@ -135,6 +135,7 @@ public sealed class TimelineView : Control
             if (right > left)
             {
                 context.FillRectangle(new SolidColorBrush(ToColor(_primary), 0.14), new Rect(left, rulerHeight, right - left, rowsHeight));
+                // ReSharper disable once RedundantArgumentDefaultValue
                 var pen = new Pen(_primary, 1);
                 context.DrawLine(pen, new Point(left, rulerHeight), new Point(left, height));
                 context.DrawLine(pen, new Point(right, rulerHeight), new Point(right, height));
@@ -357,12 +358,14 @@ public sealed class TimelineView : Control
     private void DrawRuler(DrawingContext context, RunExplorerViewModel vm, float width, float canvasLeft, float canvasWidth, float rulerHeight)
     {
         context.FillRectangle(_bgLow, new Rect(0, 0, width, rulerHeight));
+        // ReSharper disable once RedundantArgumentDefaultValue
         var pen = new Pen(_hairline, 1);
         context.DrawLine(pen, new Point(0, rulerHeight - 0.5f), new Point(width, rulerHeight - 0.5f));
         context.DrawLine(pen, new Point(canvasLeft, 0), new Point(canvasLeft, rulerHeight));
 
         DrawText(context, "Source · Span", Fonts.Sans, FontWeight.Normal, 11, _variant, 12, 0, canvasLeft - 16, rulerHeight, TextAlignment.Left);
 
+        // ReSharper disable once RedundantArgumentDefaultValue
         var ticks = vm.Viewport.GetRulerTicks(3);
         for (var i = 0; i < ticks.Count; i++)
         {
@@ -391,6 +394,7 @@ public sealed class TimelineView : Control
         var isOpen = row.IsOpen;
 
         context.FillRectangle(isSelected ? _bgLow : _bgLowest, new Rect(0, y, width, rowHeight));
+        // ReSharper disable once RedundantArgumentDefaultValue
         var hairline = new Pen(_hairline, 1);
         context.DrawLine(hairline, new Point(0, y + rowHeight - 0.5f), new Point(width, y + rowHeight - 0.5f));
         context.DrawLine(hairline, new Point(canvasLeft, y), new Point(canvasLeft, y + rowHeight));
@@ -452,6 +456,7 @@ public sealed class TimelineView : Control
         var barPen = isOpen
             ? new Pen(stroke, strokeSize, new DashStyle(new double[] { 3, 2 }, 0))
             : new Pen(stroke, strokeSize);
+        // ReSharper disable once RedundantArgumentDefaultValue
         context.DrawRectangle(barPen, barRect, 0);
 
         if (barWidth >= 26)

@@ -296,7 +296,7 @@ public sealed class RunAnalysis
             scope = CollectSubtree(root);
         }
 
-        var query = filter.Query?.Trim() ?? string.Empty;
+        var query = filter.Query.Trim();
         var included = new HashSet<long>();
         foreach (var row in Rows)
         {

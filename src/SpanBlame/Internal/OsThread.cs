@@ -9,15 +9,15 @@ namespace SpanBlame.Internal;
 internal static class OsThread
 {
     [ThreadStatic]
-    private static int s_cachedId;
+    private static int _sCachedId;
 
     public static int GetCurrentThreadId()
     {
-        var id = s_cachedId;
+        var id = _sCachedId;
         if (id == 0)
         {
             id = ReadNativeThreadId();
-            s_cachedId = id;
+            _sCachedId = id;
         }
 
         return id;

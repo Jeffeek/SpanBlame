@@ -189,8 +189,10 @@ public sealed class QueryTests
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);
         using var source = new ActivitySource("SpanBlame.Tests.Query.Snapshot");
 
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("root", ActivityKind.Server))
         {
+            // ReSharper disable once ExplicitCallerInfoArgument
             using (source.StartActivity("child"))
             {
                 session.RecordAllocation(OsThread.GetCurrentThreadId(), Stopwatch.GetTimestamp(), 512);
@@ -214,6 +216,7 @@ public sealed class QueryTests
     {
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);
         using var source = new ActivitySource("SpanBlame.Tests.Query.PointInTime");
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("work"))
         {
             session.RecordAllocation(OsThread.GetCurrentThreadId(), Stopwatch.GetTimestamp(), 100);
@@ -232,7 +235,9 @@ public sealed class QueryTests
     {
         using var session = SpanBlameSession.Start(TestSession.SpansOnly);
         using var source = new ActivitySource("SpanBlame.Tests.Query.RoundTrip");
+        // ReSharper disable once ExplicitCallerInfoArgument
         var root = source.StartActivity("root", ActivityKind.Server);
+        // ReSharper disable once ExplicitCallerInfoArgument
         using (source.StartActivity("child"))
         {
             session.RecordAllocation(OsThread.GetCurrentThreadId(), Stopwatch.GetTimestamp(), 4096);

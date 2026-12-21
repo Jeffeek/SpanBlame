@@ -6,8 +6,13 @@ namespace SpanBlame.Viewer;
 
 public partial class RunTabView : UserControl
 {
-    public RunTabView() => InitializeComponent();
+    public RunTabView()
+    {
+        InitializeComponent();
+    }
 
+    // ReSharper disable once UnusedMember.Local
+    // ReSharper disable once UnusedParameter.Local
     private void OnOpenAnother(object? sender, PointerPressedEventArgs e)
     {
         if (sender is Control { DataContext: RunTabViewModel vm })

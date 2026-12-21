@@ -24,6 +24,7 @@
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
             <TextBlock Classes="icon" FontSize="18" Foreground="{DynamicResource ErrorBrush}" Text="&#xE000;" />
             <TextBlock Grid.Column="1" Classes="bodySm wrap" Foreground="{DynamicResource OnErrorContainerBrush}" Text="{Binding ErrorMessage}" />
+            <!-- ReSharper disable once Xaml.StyleClassNotFound -->
             <TextBlock Grid.Column="2" Classes="link underline" HorizontalAlignment="Right"
                        Foreground="{DynamicResource OnErrorContainerBrush}" Text="Open another"
                        PointerPressed="OnOpenAnother" />
