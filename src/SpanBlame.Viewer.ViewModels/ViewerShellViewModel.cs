@@ -15,8 +15,8 @@ public sealed partial class ViewerShellViewModel : ObservableObject
     private readonly ISnapshotPicker _picker;
     private readonly IThemeService _theme;
     private readonly IClipboardService _clipboard;
-    private readonly object _prefsGate = new();
-    private ViewerPreferences _preferences;
+    private readonly Lock _prefsGate = new();
+    private readonly ViewerPreferences _preferences;
     private TabViewModel _activeTab;
 
     public ViewerShellViewModel(
@@ -54,12 +54,18 @@ public sealed partial class ViewerShellViewModel : ObservableObject
 
     public bool ConfirmingClearHistory { get; private set; }
 
+    /// <summary>
+    /// The selected document tab. Public setter so the tab strip's two-way selection binding can
+    /// activate tabs on click; nulls from the list box (during tab removal) are ignored so
+    /// <see cref="CloseTab"/> stays in control of picking the replacement active tab.
+    /// </summary>
     public TabViewModel ActiveTab
     {
         get => _activeTab;
-        private set
+        set
         {
-            if (ReferenceEquals(_activeTab, value))
+            // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
+            if (value is null || ReferenceEquals(_activeTab, value))
             {
                 return;
             }
@@ -352,6 +358,7 @@ public sealed partial class ViewerShellViewModel : ObservableObject
         SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    [RelayCommand]
     public void ShowSettings()
     {
         var tab = Tabs.OfType<SettingsViewModel>().FirstOrDefault();

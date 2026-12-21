@@ -1,0 +1,104 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SpanBlame.Viewer.ViewModels"
+        xmlns:v="using:SpanBlame.Viewer"
+        x:Class="SpanBlame.Viewer.MainWindow"
+        x:DataType="vm:ViewerShellViewModel"
+        Title="SpanBlame.Viewer"
+        Width="1280"
+        Height="800"
+        MinWidth="1024"
+        MinHeight="700">
+  <Window.Styles>
+    <!-- Tab title/glyph recolor when the containing item is selected (the active tab). -->
+    <Style Selector="TextBlock.tabTitle">
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected TextBlock.tabTitle">
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+    <Style Selector="TextBlock.tabGlyph">
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected TextBlock.tabGlyph">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="34,1,*" Background="{DynamicResource SurfaceBrush}">
+
+    <!-- Tab bar -->
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Background="{DynamicResource SurfaceContainerBrush}">
+
+      <Border Grid.Column="0" Background="{DynamicResource SurfaceContainerBrush}" Padding="12,0,0,0">
+        <Grid ColumnDefinitions="Auto,Auto,1" ColumnSpacing="8">
+          <TextBlock Classes="icon" FontSize="16" Foreground="{DynamicResource PrimaryBrush}" Text="{x:Static v:Icons.Analytics}" />
+          <TextBlock Grid.Column="1" Classes="headlineSm" Foreground="{DynamicResource OnSurfaceBrush}" Text="SpanBlame.Viewer" />
+          <Border Grid.Column="2" Width="1" Background="{DynamicResource OutlineVariantBrush}" />
+        </Grid>
+      </Border>
+
+      <ListBox Grid.Column="1"
+               ItemsSource="{Binding Tabs}"
+               SelectedItem="{Binding ActiveTab, Mode=TwoWay}"
+               Background="Transparent"
+               BorderThickness="0"
+               Padding="0"
+               ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+               ScrollViewer.VerticalScrollBarVisibility="Disabled"
+               ItemContainerTheme="{StaticResource TabItem}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:TabViewModel">
+            <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="8">
+              <TextBlock Classes="icon tabGlyph"
+                         FontSize="15"
+                         Text="{Binding Icon, Converter={x:Static v:TabChrome.Glyph}}"
+                         IsVisible="{Binding Icon, Converter={x:Static v:TabChrome.HasGlyph}}" />
+              <TextBlock Grid.Column="1"
+                         Classes="tabTitle"
+                         Text="{Binding Title}"
+                         FontSize="12"
+                         FontWeight="Medium"
+                         FontFamily="{Binding Kind, Converter={x:Static v:TabChrome.TitleFont}}" />
+              <TextBlock Grid.Column="2"
+                         Classes="icon"
+                         FontSize="13"
+                         Margin="2,0,0,0"
+                         Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                         Text="{x:Static v:Icons.Close}"
+                         Cursor="Hand"
+                         IsVisible="{Binding Closeable}"
+                         PointerPressed="OnCloseTabClick" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <StackPanel Grid.Column="2"
+                  Orientation="Horizontal"
+                  Spacing="4"
+                  VerticalAlignment="Center"
+                  Margin="0,0,8,0">
+        <TextBlock Classes="monoSm"
+                   Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                   Margin="0,0,4,0"
+                   Text="Offline · Read-only" />
+        <Button Classes="icon32"
+                Command="{Binding ShowSettingsCommand}"
+                ToolTip.Tip="Settings (Ctrl+,)"
+                Background="Transparent">
+          <TextBlock Classes="icon" FontSize="18" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{x:Static v:Icons.Settings}" />
+        </Button>
+      </StackPanel>
+    </Grid>
+
+    <Border Grid.Row="1" Height="1" Background="{DynamicResource OutlineVariantBrush}" />
+
+    <ContentControl Grid.Row="2" Content="{Binding ActiveTab}" />
+  </Grid>
+</Window>

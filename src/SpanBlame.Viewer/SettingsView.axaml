@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpanBlame.Viewer.ViewModels"
+             xmlns:v="using:SpanBlame.Viewer"
+             x:Class="SpanBlame.Viewer.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <ScrollViewer Background="{DynamicResource SurfaceBrush}">
+    <StackPanel Spacing="24" Margin="24" MaxWidth="560" HorizontalAlignment="Center">
+
+      <StackPanel Spacing="4">
+        <TextBlock Classes="headlineLg" Foreground="{DynamicResource OnSurfaceBrush}" Text="Settings" />
+        <TextBlock Classes="bodySm wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding PreferencesPathText}" />
+        <Border Height="1" Background="{DynamicResource OutlineVariantBrush}" Margin="0,12,0,0" />
+      </StackPanel>
+
+      <StackPanel Spacing="12">
+        <Border Height="1" Background="{DynamicResource OutlineVariantBrush}" />
+        <TextBlock Classes="headlineSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Appearance" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <TextBlock Classes="bodyMd" Foreground="{DynamicResource OnSurfaceBrush}" Text="Theme" />
+          <Border Grid.Column="1" Classes="pickerBox" HorizontalAlignment="Right">
+            <ComboBox Classes="picker" Width="220"
+                      ItemsSource="{Binding ThemeOptions}"
+                      SelectedIndex="{Binding ThemeIndex, Mode=TwoWay}" />
+          </Border>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <TextBlock Classes="bodyMd" Foreground="{DynamicResource OnSurfaceBrush}" Text="Table row height" />
+          <Border Grid.Column="1" Classes="pickerBox" HorizontalAlignment="Right">
+            <ComboBox Classes="picker" Width="220"
+                      ItemsSource="{Binding DensityOptions}"
+                      SelectedIndex="{Binding DensityIndex, Mode=TwoWay}" />
+          </Border>
+        </Grid>
+      </StackPanel>
+
+      <StackPanel Spacing="12">
+        <Border Height="1" Background="{DynamicResource OutlineVariantBrush}" />
+        <TextBlock Classes="headlineSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Number formatting" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <TextBlock Classes="bodyMd" Foreground="{DynamicResource OnSurfaceBrush}" Text="Allocated bytes unit" />
+          <Border Grid.Column="1" Classes="pickerBox" HorizontalAlignment="Right">
+            <ComboBox Classes="picker" Width="220"
+                      ItemsSource="{Binding ByteUnitOptions}"
+                      SelectedIndex="{Binding BytesIndex, Mode=TwoWay}" />
+          </Border>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <TextBlock Classes="bodyMd" Foreground="{DynamicResource OnSurfaceBrush}" Text="Duration unit" />
+          <Border Grid.Column="1" Classes="pickerBox" HorizontalAlignment="Right">
+            <ComboBox Classes="picker" Width="220"
+                      ItemsSource="{Binding DurationOptions}"
+                      SelectedIndex="{Binding DurationIndex, Mode=TwoWay}" />
+          </Border>
+        </Grid>
+      </StackPanel>
+
+      <StackPanel Spacing="12">
+        <Border Height="1" Background="{DynamicResource OutlineVariantBrush}" />
+        <TextBlock Classes="headlineSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Recent files" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <TextBlock Classes="bodyMd" Foreground="{DynamicResource OnSurfaceBrush}" Text="Max history" />
+          <Border Grid.Column="1" Classes="pickerBox" HorizontalAlignment="Right">
+            <ComboBox Classes="picker" Width="220"
+                      ItemsSource="{Binding HistoryOptions}"
+                      SelectedIndex="{Binding HistoryIndex, Mode=TwoWay}" />
+          </Border>
+        </Grid>
+
+        <Button Classes="secondary" Content="Clear history"
+                Command="{Binding BeginClearHistoryCommand}"
+                IsEnabled="{Binding CanClearHistory}" />
+
+        <Border Background="{DynamicResource ErrorContainerBrush}" BorderBrush="{DynamicResource ErrorBrush}"
+                BorderThickness="1" Padding="12"
+                IsVisible="{Binding ConfirmingClearHistory}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="bodySm wrap" Foreground="{DynamicResource OnErrorContainerBrush}" Text="{Binding ConfirmMessage}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Classes="secondary" Content="Cancel" Command="{Binding CancelClearHistoryCommand}" />
+              <Button Classes="danger" Content="Clear history" Command="{Binding ClearHistoryCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

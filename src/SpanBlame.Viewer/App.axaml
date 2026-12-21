@@ -1,0 +1,37 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpanBlame.Viewer.ViewModels"
+             xmlns:views="using:SpanBlame.Viewer"
+             x:Class="SpanBlame.Viewer.App">
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://SpanBlame.Viewer/Theme/Tokens.axaml" />
+  </Application.Styles>
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://SpanBlame.Viewer/Theme/Colors.axaml" />
+        <ResourceInclude Source="avares://SpanBlame.Viewer/Theme/Brushes.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.DataTemplates>
+    <DataTemplate DataType="{x:Type vm:StartViewModel}">
+      <views:StartView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:RunTabViewModel}">
+      <views:RunTabView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:RunExplorerViewModel}">
+      <views:RunExplorerView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:CompareViewModel}">
+      <views:CompareView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+      <views:SettingsView />
+    </DataTemplate>
+  </Application.DataTemplates>
+</Application>

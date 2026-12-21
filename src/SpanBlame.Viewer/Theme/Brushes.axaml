@@ -1,0 +1,67 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Default">
+      <SolidColorBrush x:Key="PrimaryBrush" Color="{DynamicResource PrimaryColor}" />
+      <SolidColorBrush x:Key="OnPrimaryBrush" Color="{DynamicResource OnPrimaryColor}" />
+      <SolidColorBrush x:Key="PrimaryContainerBrush" Color="{DynamicResource PrimaryContainerColor}" />
+      <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="{DynamicResource OnPrimaryContainerColor}" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="{DynamicResource ErrorColor}" />
+      <SolidColorBrush x:Key="OnErrorBrush" Color="{DynamicResource OnErrorColor}" />
+      <SolidColorBrush x:Key="ErrorContainerBrush" Color="{DynamicResource ErrorContainerColor}" />
+      <SolidColorBrush x:Key="OnErrorContainerBrush" Color="{DynamicResource OnErrorContainerColor}" />
+      <SolidColorBrush x:Key="RegressionBrush" Color="{DynamicResource RegressionColor}" />
+      <SolidColorBrush x:Key="RegressionContainerBrush" Color="{DynamicResource RegressionContainerColor}" />
+      <SolidColorBrush x:Key="OnRegressionContainerBrush" Color="{DynamicResource OnRegressionContainerColor}" />
+      <SolidColorBrush x:Key="ImprovementBrush" Color="{DynamicResource ImprovementColor}" />
+      <SolidColorBrush x:Key="ImprovementContainerBrush" Color="{DynamicResource ImprovementContainerColor}" />
+      <SolidColorBrush x:Key="OnImprovementContainerBrush" Color="{DynamicResource OnImprovementContainerColor}" />
+      <SolidColorBrush x:Key="WarningBrush" Color="{DynamicResource WarningColor}" />
+      <SolidColorBrush x:Key="WarningContainerBrush" Color="{DynamicResource WarningContainerColor}" />
+      <SolidColorBrush x:Key="OnWarningContainerBrush" Color="{DynamicResource OnWarningContainerColor}" />
+      <SolidColorBrush x:Key="SurfaceBrush" Color="{DynamicResource SurfaceColor}" />
+      <SolidColorBrush x:Key="SurfaceDimBrush" Color="{DynamicResource SurfaceDimColor}" />
+      <SolidColorBrush x:Key="SurfaceBrightBrush" Color="{DynamicResource SurfaceBrightColor}" />
+      <SolidColorBrush x:Key="SurfaceContainerLowestBrush" Color="{DynamicResource SurfaceContainerLowestColor}" />
+      <SolidColorBrush x:Key="SurfaceContainerLowBrush" Color="{DynamicResource SurfaceContainerLowColor}" />
+      <SolidColorBrush x:Key="SurfaceContainerBrush" Color="{DynamicResource SurfaceContainerColor}" />
+      <SolidColorBrush x:Key="SurfaceContainerHighBrush" Color="{DynamicResource SurfaceContainerHighColor}" />
+      <SolidColorBrush x:Key="SurfaceContainerHighestBrush" Color="{DynamicResource SurfaceContainerHighestColor}" />
+      <SolidColorBrush x:Key="OnSurfaceBrush" Color="{DynamicResource OnSurfaceColor}" />
+      <SolidColorBrush x:Key="OnSurfaceVariantBrush" Color="{DynamicResource OnSurfaceVariantColor}" />
+      <SolidColorBrush x:Key="OutlineBrush" Color="{DynamicResource OutlineColor}" />
+      <SolidColorBrush x:Key="OutlineVariantBrush" Color="{DynamicResource OutlineVariantColor}" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="PrimaryBrush" Color="{DynamicResource PrimaryColor}" />
+      <SolidColorBrush x:Key="OnPrimaryBrush" Color="{DynamicResource OnPrimaryColor}" />
+      <SolidColorBrush x:Key="PrimaryContainerBrush" Color="{DynamicResource PrimaryContainerColor}" />
+      <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="{DynamicResource OnPrimaryContainerColor}" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="{DynamicResource ErrorColor}" />
+      <SolidColorBrush x:Key="OnErrorBrush" Color="{DynamicResource OnErrorColor}" />
+      <SolidColorBrush x:Key="ErrorContainerBrush" Color="{DynamicResource ErrorContainerColor}" />
+      <SolidColorBrush x:Key="OnErrorContainerBrush" Color="{DynamicResource OnErrorContainerColor}" />
+      <SolidColorBrush x:Key="RegressionBrush" Color="{DynamicResource RegressionColor}" />
+      <SolidColorBrush x:Key="RegressionContainerBrush" Color="{DynamicResource RegressionContainerColor}" />
+      <SolidColorBrush x:Key="OnRegressionContainerBrush" Color="{DynamicResource OnRegressionContainerColor}" />
+      <SolidColorBrush x:Key="ImprovementBrush" Color="{DynamicResource ImprovementColor}" />
+      <SolidColorBrush x:Key="ImprovementContainerBrush" Color="{DynamicResource ImprovementContainerColor}" />
+      <SolidColorBrush x:Key="OnImprovementContainerBrush" Color="{DynamicResource OnImprovementContainerColor}" />
+      <SolidColorBrush x:Key="WarningBrush" Color="{DynamicResource WarningColor}" />
+      <SolidColorBrush x:Key="WarningContainerBrush" Color="{DynamicResource WarningContainerColor}" />
+      <SolidColorBrush x:Key="OnWarningContainerBrush" Color="{DynamicResource OnWarningContainerColor}" />
+      <SolidColorBrush x:Key="SurfaceBrush" Color="{DynamicResource SurfaceColor}" />
+      <SolidColorBrush x:Key="SurfaceDimBrush" Color="{DynamicResource SurfaceDimColor}" />
+      <SolidColorBrush x:Key="SurfaceBrightBrush" Color="{DynamicResource SurfaceBrightColor}" />
+      <SolidColorBrush x:Key="SurfaceContainerLowestBrush" Color="{DynamicResource SurfaceContainerLowestColor}" />
+      <SolidColorBrush x:Key="SurfaceContainerLowBrush" Color="{DynamicResource SurfaceContainerLowColor}" />
+      <SolidColorBrush x:Key="SurfaceContainerBrush" Color="{DynamicResource SurfaceContainerColor}" />
+      <SolidColorBrush x:Key="SurfaceContainerHighBrush" Color="{DynamicResource SurfaceContainerHighColor}" />
+      <SolidColorBrush x:Key="SurfaceContainerHighestBrush" Color="{DynamicResource SurfaceContainerHighestColor}" />
+      <SolidColorBrush x:Key="OnSurfaceBrush" Color="{DynamicResource OnSurfaceColor}" />
+      <SolidColorBrush x:Key="OnSurfaceVariantBrush" Color="{DynamicResource OnSurfaceVariantColor}" />
+      <SolidColorBrush x:Key="OutlineBrush" Color="{DynamicResource OutlineColor}" />
+      <SolidColorBrush x:Key="OutlineVariantBrush" Color="{DynamicResource OutlineVariantColor}" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

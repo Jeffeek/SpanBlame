@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpanBlame.Viewer.ViewModels"
+             x:Class="SpanBlame.Viewer.RunTabView"
+             x:DataType="vm:RunTabViewModel">
+  <Grid Background="{DynamicResource SurfaceBrush}">
+
+    <!-- Loading -->
+    <Grid IsVisible="{Binding IsLoadingVisible}">
+      <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <TextBlock Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding LoadingText}" />
+        <ProgressBar IsIndeterminate="True" Width="140" Height="4"
+                     Foreground="{DynamicResource PrimaryBrush}" HorizontalAlignment="Center" />
+        <Button Classes="secondary" Content="Cancel" HorizontalAlignment="Center"
+                Command="{Binding CancelLoadCommand}" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Error -->
+    <Grid IsVisible="{Binding IsErrorVisible}">
+      <StackPanel Spacing="16" Margin="24">
+        <Border Background="{DynamicResource ErrorContainerBrush}" BorderBrush="{DynamicResource ErrorBrush}"
+                BorderThickness="1" Padding="12,8">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="icon" FontSize="18" Foreground="{DynamicResource ErrorBrush}" Text="&#xE000;" />
+            <TextBlock Grid.Column="1" Classes="bodySm wrap" Foreground="{DynamicResource OnErrorContainerBrush}" Text="{Binding ErrorMessage}" />
+            <TextBlock Grid.Column="2" Classes="link underline" HorizontalAlignment="Right"
+                       Foreground="{DynamicResource OnErrorContainerBrush}" Text="Open another"
+                       PointerPressed="OnOpenAnother" />
+          </Grid>
+        </Border>
+        <Button Classes="secondary" Content="Close tab" HorizontalAlignment="Left"
+                Command="{Binding CloseCommand}" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Explorer -->
+    <ContentControl Content="{Binding Explorer}" IsVisible="{Binding IsExplorerVisible}" />
+  </Grid>
+</UserControl>

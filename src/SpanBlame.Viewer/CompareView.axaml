@@ -1,0 +1,241 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpanBlame.Viewer.ViewModels"
+             xmlns:v="using:SpanBlame.Viewer"
+             xmlns:core="using:SpanBlame.Viewer.Core"
+             x:Class="SpanBlame.Viewer.CompareView"
+             x:DataType="vm:CompareViewModel">
+  <UserControl.Styles>
+    <!-- Clickable header cells. -->
+    <Style Selector="TextBlock.sortHeader">
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="TextBlock.sortHeaderActive">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <!-- Delta cells. -->
+    <Style Selector="TextBlock.deltaCell">
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,1,*" Background="{DynamicResource SurfaceContainerLowestBrush}">
+
+    <!-- Header -->
+    <Border Grid.Row="0" Background="{DynamicResource SurfaceContainerLowBrush}" Padding="12,8">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Border Classes="pickerBox">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Baseline:" />
+              <ComboBox Classes="picker" Width="190"
+                        ItemsSource="{Binding DocumentLabels}"
+                        SelectedIndex="{Binding BaselineIndex, Mode=TwoWay}" />
+            </StackPanel>
+          </Border>
+          <Button Classes="icon32" Command="{Binding SwapCommand}" ToolTip.Tip="Swap baseline and current"
+                  Background="{DynamicResource SurfaceContainerLowestBrush}"
+                  BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="1">
+            <TextBlock Classes="icon" FontSize="18" Foreground="{DynamicResource OnSurfaceBrush}" Text="{x:Static v:Icons.SwapHoriz}" />
+          </Button>
+          <Border Classes="pickerBox">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Current:" />
+              <ComboBox Classes="picker" Width="190"
+                        ItemsSource="{Binding DocumentLabels}"
+                        SelectedIndex="{Binding CurrentIndex, Mode=TwoWay}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="↑/↓ select · Enter inspect" />
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Identity key:" />
+              <ComboBox Classes="picker" Width="170"
+                        ItemsSource="{Binding IdentityLabels}"
+                        SelectedIndex="{Binding IdentityIndex, Mode=TwoWay}" />
+            </StackPanel>
+            <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding ExampleText}" />
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="1" Height="1" Background="{DynamicResource OutlineVariantBrush}" />
+
+    <!-- Body: table + inspector -->
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Background="{DynamicResource SurfaceContainerLowestBrush}">
+
+      <Grid RowDefinitions="Auto,*">
+
+        <!-- Column headers -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceContainerBrush}"
+                BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="0,0,0,1"
+                IsVisible="{Binding IsTableVisible}">
+          <Grid ColumnDefinitions="*,90,120,100,120" Margin="0,6">
+            <Button Classes="link" Command="{Binding SortCommand}" CommandParameter="{x:Static core:DiffSortColumn.Identity}"
+                    HorizontalAlignment="Left" Margin="12,0,0,0"
+                    Content="{Binding IdentityHeaderText}"
+                    Foreground="{Binding IsIdentitySortActive, Converter={x:Static v:Conv.ActiveText}}" />
+            <Button Grid.Column="1" Classes="link" HorizontalAlignment="Right" Margin="0,0,12,0"
+                    Command="{Binding SortCommand}" CommandParameter="{x:Static core:DiffSortColumn.CountDelta}"
+                    Content="{Binding CountHeaderText}"
+                    Foreground="{Binding IsCountSortActive, Converter={x:Static v:Conv.ActiveText}}" />
+            <Button Grid.Column="2" Classes="link" HorizontalAlignment="Right" Margin="0,0,12,0"
+                    Command="{Binding SortCommand}" CommandParameter="{x:Static core:DiffSortColumn.DurationDelta}"
+                    Content="{Binding DurationHeaderText}"
+                    Foreground="{Binding IsDurationSortActive, Converter={x:Static v:Conv.ActiveText}}" />
+            <Button Grid.Column="3" Classes="link" HorizontalAlignment="Right" Margin="0,0,12,0"
+                    Command="{Binding SortCommand}" CommandParameter="{x:Static core:DiffSortColumn.CpuTimeDelta}"
+                    Content="{Binding CpuHeaderText}"
+                    Foreground="{Binding IsCpuSortActive, Converter={x:Static v:Conv.ActiveText}}" />
+            <Button Grid.Column="4" Classes="link" HorizontalAlignment="Right" Margin="0,0,12,0"
+                    Command="{Binding SortCommand}" CommandParameter="{x:Static core:DiffSortColumn.AllocatedBytesDelta}"
+                    Content="{Binding AllocatedHeaderText}"
+                    Foreground="{Binding IsAllocatedSortActive, Converter={x:Static v:Conv.ActiveText}}" />
+          </Grid>
+        </Border>
+
+        <!-- Diff rows -->
+        <ListBox x:Name="DiffTable" Grid.Row="1" Classes="table"
+                 ItemsSource="{Binding RowItems}"
+                 IsVisible="{Binding IsTableVisible}"
+                 SelectionMode="Single"
+                 AutoScrollToSelectedItem="False"
+                 ItemContainerTheme="{StaticResource RowItem}">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="Background" Value="Transparent" />
+            </Style>
+            <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+              <Setter Property="Background" Value="Transparent" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:DiffRowViewModel">
+              <Grid ColumnDefinitions="*,90,120,100,120"
+                    Height="{Binding RowHeight}"
+                    Background="{Binding IsSelected, Converter={x:Static v:Conv.RowBackground}}"
+                    PointerPressed="OnRowClick">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Classes="monoMd"
+                             Foreground="{Binding IsSelected, Converter={x:Static v:Conv.RowInk}}"
+                             Text="{Binding Identity}" />
+                  <Border Classes="badge" IsVisible="{Binding HasBadge}"
+                          Background="{Binding Status, Converter={x:Static v:DiffBadgeConverters.Background}}">
+                    <TextBlock Classes="labelSm"
+                               Foreground="{Binding Status, Converter={x:Static v:DiffBadgeConverters.Foreground}}"
+                               Text="{Binding BadgeText}" />
+                  </Border>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                           Foreground="{Binding CountDirection, Converter={x:Static v:Conv.DeltaText}}" Text="{Binding CountText}" />
+                <TextBlock Grid.Column="2" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                           Foreground="{Binding DurationDirection, Converter={x:Static v:Conv.DeltaText}}" Text="{Binding DurationText}" />
+                <TextBlock Grid.Column="3" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                           Foreground="{Binding CpuDirection, Converter={x:Static v:Conv.DeltaText}}" Text="{Binding CpuText}" />
+                <TextBlock Grid.Column="4" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                           Foreground="{Binding AllocatedDirection, Converter={x:Static v:Conv.DeltaText}}" Text="{Binding AllocatedText}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- Empty slots -->
+        <StackPanel Grid.Row="1" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    IsVisible="{Binding IsEmptySlotsVisible}">
+          <TextBlock Classes="icon" FontSize="24" HorizontalAlignment="Center"
+                     Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{x:Static v:Icons.CompareArrows}" />
+          <TextBlock Classes="headlineSm" HorizontalAlignment="Center"
+                     Foreground="{DynamicResource OnSurfaceBrush}" Text="Pick a baseline and a current snapshot to compare." />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+            <Button Classes="primary" Content="Choose baseline…" Command="{Binding ChooseBaselineCommand}" />
+            <Button Classes="secondary" Content="Choose current…" Command="{Binding ChooseCurrentCommand}" />
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock Grid.Row="1" Classes="bodySm" Margin="12"
+                   Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                   IsVisible="{Binding IsMessageVisible}" Text="{Binding MessageText}" />
+      </Grid>
+
+      <!-- Inspector -->
+      <Grid Grid.Column="1" ColumnDefinitions="1,340" IsVisible="{Binding InspectorVisible}">
+        <Border Grid.Column="0" Width="1" Background="{DynamicResource OutlineVariantBrush}" />
+        <Grid Grid.Column="1" RowDefinitions="Auto,*" Background="{DynamicResource SurfaceContainerLowBrush}">
+
+          <Border Grid.Row="0" Background="{DynamicResource SurfaceContainerLowBrush}" Padding="12,0" Height="32"
+                  BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="headlineSm" Foreground="{DynamicResource OnSurfaceBrush}" Text="Diff entry" />
+              <Border Grid.Column="1" Classes="badge" IsVisible="{Binding HasSelectedRow}"
+                      Background="{Binding InspectorBadgeKind, Converter={x:Static v:Conv.DeltaBadgeBackground}}">
+                <TextBlock Classes="labelSm"
+                           Foreground="{Binding InspectorBadgeKind, Converter={x:Static v:Conv.DeltaBadgeForeground}}"
+                           Text="{Binding BadgeText}" />
+              </Border>
+            </Grid>
+          </Border>
+
+          <ScrollViewer Grid.Row="1">
+            <StackPanel Spacing="16" Margin="12">
+              <TextBlock Classes="bodySm wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                         IsVisible="{Binding HasNoSelectedRow}" Text="Select a diff entry to inspect it." />
+
+              <StackPanel Spacing="16" IsVisible="{Binding HasSelectedRow}">
+                <TextBlock Classes="monoLg wrap" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding InspectorIdentity}" />
+                <TextBlock Classes="bodySm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding InspectorSubtitle}" />
+                <Border Height="1" Background="{DynamicResource OutlineVariantBrush}" />
+
+                <Grid ColumnDefinitions="*,78,78,112" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+                  <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Metric" />
+                  <TextBlock Grid.Column="1" Classes="labelSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Baseline" />
+                  <TextBlock Grid.Column="2" Classes="labelSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Current" />
+                  <TextBlock Grid.Column="3" Classes="labelSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Delta" />
+
+                  <TextBlock Grid.Row="1" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CountMetric.Label}" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CountMetric.BaselineText}" />
+                  <TextBlock Grid.Row="1" Grid.Column="2" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CountMetric.CurrentText}" />
+                  <TextBlock Grid.Row="1" Grid.Column="3" Classes="monoSm" TextAlignment="Right"
+                             Foreground="{Binding CountMetric.Direction, Converter={x:Static v:Conv.DeltaText}}" Text="{Binding CountMetric.DeltaText}" />
+
+                  <TextBlock Grid.Row="2" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding DurationMetric.Label}" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding DurationMetric.BaselineText}" />
+                  <TextBlock Grid.Row="2" Grid.Column="2" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding DurationMetric.CurrentText}" />
+                  <TextBlock Grid.Row="2" Grid.Column="3" Classes="monoSm" TextAlignment="Right"
+                             Foreground="{Binding DurationMetric.Direction, Converter={x:Static v:Conv.DeltaText}}" Text="{Binding DurationMetric.DeltaText}" />
+
+                  <TextBlock Grid.Row="3" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CpuMetric.Label}" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CpuMetric.BaselineText}" />
+                  <TextBlock Grid.Row="3" Grid.Column="2" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CpuMetric.CurrentText}" />
+                  <TextBlock Grid.Row="3" Grid.Column="3" Classes="monoSm" TextAlignment="Right"
+                             Foreground="{Binding CpuMetric.Direction, Converter={x:Static v:Conv.DeltaText}}" Text="{Binding CpuMetric.DeltaText}" />
+
+                  <TextBlock Grid.Row="4" Classes="bodySm" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding AllocatedMetric.Label}" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding AllocatedMetric.BaselineText}" />
+                  <TextBlock Grid.Row="4" Grid.Column="2" Classes="monoSm" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding AllocatedMetric.CurrentText}" />
+                  <TextBlock Grid.Row="4" Grid.Column="3" Classes="monoSm" TextAlignment="Right"
+                             Foreground="{Binding AllocatedMetric.Direction, Converter={x:Static v:Conv.DeltaText}}" Text="{Binding AllocatedMetric.DeltaText}" />
+                </Grid>
+
+                <Button Classes="primary" HorizontalAlignment="Stretch" Command="{Binding FilterCurrentCommand}"
+                        IsVisible="{Binding HasCurrentDocument}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="icon" FontSize="16" Foreground="{DynamicResource OnPrimaryBrush}" Text="{x:Static v:Icons.FilterAlt}" />
+                    <TextBlock Classes="buttonLabel" Foreground="{DynamicResource OnPrimaryBrush}" Text="Filter Current Explorer to spans" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="secondary" HorizontalAlignment="Stretch" Content="Filter Baseline Explorer to spans"
+                        Command="{Binding FilterBaselineCommand}" IsVisible="{Binding HasBaselineDocument}" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

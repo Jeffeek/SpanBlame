@@ -19,7 +19,23 @@ public sealed class TimelineView : Control
     private const float _barHeight = 16;
     private const float _canvasLeft = (float)Metrics.TimelineGutterWidth;
 
-    private readonly Palette _palette = Palette.Current;
+    // Live palette brushes: each recolors on theme switch via its bound resource Color, so the
+    // timeline repaints correctly without a manual rebuild. Built once to avoid per-frame allocation.
+    private readonly IBrush _bgLowest = ThemeBrushes.Live("SurfaceContainerLowestBrush");
+    private readonly IBrush _bgLow = ThemeBrushes.Live("SurfaceContainerLowBrush");
+    private readonly IBrush _hairline = ThemeBrushes.Live("OutlineVariantBrush");
+    private readonly IBrush _variant = ThemeBrushes.Live("OnSurfaceVariantBrush");
+    private readonly IBrush _onSurface = ThemeBrushes.Live("OnSurfaceBrush");
+    private readonly IBrush _primary = ThemeBrushes.Live("PrimaryBrush");
+    private readonly IBrush _warning = ThemeBrushes.Live("WarningBrush");
+    private readonly IBrush _primaryContainer = ThemeBrushes.Live("PrimaryContainerBrush");
+    private readonly IBrush _onPrimaryContainer = ThemeBrushes.Live("OnPrimaryContainerBrush");
+    private readonly IBrush _warningContainer = ThemeBrushes.Live("WarningContainerBrush");
+    private readonly IBrush _onWarningContainer = ThemeBrushes.Live("OnWarningContainerBrush");
+    private readonly IBrush _barFill = ThemeBrushes.Live("SurfaceContainerHighBrush");
+    private readonly IBrush _barStroke = ThemeBrushes.Live("OutlineBrush");
+    private readonly IBrush _track = ThemeBrushes.Live("SurfaceContainerBrush");
+    private readonly IBrush _thumb = ThemeBrushes.Live("SurfaceContainerHighestBrush");
 
     private RunExplorerViewModel? _vm;
     private bool _subscribed;
@@ -76,7 +92,7 @@ public sealed class TimelineView : Control
             return;
         }
 
-        context.FillRectangle(Ui.Brush(_palette.SurfaceContainerLowest), new Rect(0, 0, width, height));
+        context.FillRectangle(_bgLowest, new Rect(0, 0, width, height));
 
         var canvasLeft = _canvasLeft;
         var canvasRight = Math.Max(canvasLeft + 1, width - _scrollbarWidth);
@@ -90,7 +106,7 @@ public sealed class TimelineView : Control
 
         if (rows.Count == 0)
         {
-            DrawText(context, "No spans match the current filter.", Fonts.Sans, FontWeight.Normal, 12, _palette.OnSurfaceVariant, canvasLeft, rulerHeight, canvasWidth, rowsHeight, TextAlignment.Center);
+            DrawText(context, "No spans match the current filter.", Fonts.Sans, FontWeight.Normal, 12, _variant, canvasLeft, rulerHeight, canvasWidth, rowsHeight, TextAlignment.Center);
             return;
         }
 
@@ -118,8 +134,8 @@ public sealed class TimelineView : Control
             var right = Math.Clamp(Math.Max(x1, x2), canvasLeft, canvasRight);
             if (right > left)
             {
-                context.FillRectangle(new SolidColorBrush(_palette.Primary, 0.14), new Rect(left, rulerHeight, right - left, rowsHeight));
-                var pen = new Pen(Ui.Brush(_palette.Primary), 1);
+                context.FillRectangle(new SolidColorBrush(ToColor(_primary), 0.14), new Rect(left, rulerHeight, right - left, rowsHeight));
+                var pen = new Pen(_primary, 1);
                 context.DrawLine(pen, new Point(left, rulerHeight), new Point(left, height));
                 context.DrawLine(pen, new Point(right, rulerHeight), new Point(right, height));
             }
@@ -340,12 +356,12 @@ public sealed class TimelineView : Control
 
     private void DrawRuler(DrawingContext context, RunExplorerViewModel vm, float width, float canvasLeft, float canvasWidth, float rulerHeight)
     {
-        context.FillRectangle(Ui.Brush(_palette.SurfaceContainerLow), new Rect(0, 0, width, rulerHeight));
-        var pen = new Pen(Ui.Brush(_palette.OutlineVariant), 1);
+        context.FillRectangle(_bgLow, new Rect(0, 0, width, rulerHeight));
+        var pen = new Pen(_hairline, 1);
         context.DrawLine(pen, new Point(0, rulerHeight - 0.5f), new Point(width, rulerHeight - 0.5f));
         context.DrawLine(pen, new Point(canvasLeft, 0), new Point(canvasLeft, rulerHeight));
 
-        DrawText(context, "Source · Span", Fonts.Sans, FontWeight.Normal, 11, _palette.OnSurfaceVariant, 12, 0, canvasLeft - 16, rulerHeight, TextAlignment.Left);
+        DrawText(context, "Source · Span", Fonts.Sans, FontWeight.Normal, 11, _variant, 12, 0, canvasLeft - 16, rulerHeight, TextAlignment.Left);
 
         var ticks = vm.Viewport.GetRulerTicks(3);
         for (var i = 0; i < ticks.Count; i++)
@@ -355,15 +371,15 @@ public sealed class TimelineView : Control
             var label = ValueFormatter.FormatRelative(tick.Time, vm.Settings.Duration);
             if (i == 0)
             {
-                DrawText(context, label, Fonts.Mono, FontWeight.Normal, 11, _palette.OnSurfaceVariant, x + 6, 0, 120, rulerHeight, TextAlignment.Left);
+                DrawText(context, label, Fonts.Mono, FontWeight.Normal, 11, _variant, x + 6, 0, 120, rulerHeight, TextAlignment.Left);
             }
             else if (i == ticks.Count - 1)
             {
-                DrawText(context, label, Fonts.Mono, FontWeight.Normal, 11, _palette.OnSurfaceVariant, x - 126, 0, 120, rulerHeight, TextAlignment.Right);
+                DrawText(context, label, Fonts.Mono, FontWeight.Normal, 11, _variant, x - 126, 0, 120, rulerHeight, TextAlignment.Right);
             }
             else
             {
-                DrawText(context, label, Fonts.Mono, FontWeight.Normal, 11, _palette.OnSurfaceVariant, x + 4, 0, 120, rulerHeight, TextAlignment.Left);
+                DrawText(context, label, Fonts.Mono, FontWeight.Normal, 11, _variant, x + 4, 0, 120, rulerHeight, TextAlignment.Left);
             }
         }
     }
@@ -374,21 +390,21 @@ public sealed class TimelineView : Control
         var isSelected = vm.SelectedSpanId == span.Id;
         var isOpen = row.IsOpen;
 
-        context.FillRectangle(Ui.Brush(isSelected ? _palette.SurfaceContainerLow : _palette.SurfaceContainerLowest), new Rect(0, y, width, rowHeight));
-        var hairline = new Pen(Ui.Brush(_palette.OutlineVariant), 1);
+        context.FillRectangle(isSelected ? _bgLow : _bgLowest, new Rect(0, y, width, rowHeight));
+        var hairline = new Pen(_hairline, 1);
         context.DrawLine(hairline, new Point(0, y + rowHeight - 0.5f), new Point(width, y + rowHeight - 0.5f));
         context.DrawLine(hairline, new Point(canvasLeft, y), new Point(canvasLeft, y + rowHeight));
 
         var indent = 12 + (row.Depth * 12);
         var gutterWidth = canvasLeft - indent - 8;
         var sourceWidth = Math.Min(MeasureText(span.Source, Fonts.Mono, FontWeight.Normal, 11), gutterWidth);
-        DrawText(context, span.Source, Fonts.Mono, FontWeight.Normal, 11, isOpen ? _palette.Warning : _palette.OnSurfaceVariant, indent, y, gutterWidth, rowHeight, TextAlignment.Left);
+        DrawText(context, span.Source, Fonts.Mono, FontWeight.Normal, 11, isOpen ? _warning : _variant, indent, y, gutterWidth, rowHeight, TextAlignment.Left);
 
         var nameX = indent + sourceWidth + 8;
         var nameWidth = canvasLeft - nameX - 8;
         if (nameWidth > 12)
         {
-            DrawText(context, span.Name, Fonts.Sans, FontWeight.Normal, 12, isSelected ? _palette.Primary : _palette.OnSurface, nameX, y, nameWidth, rowHeight, TextAlignment.Left);
+            DrawText(context, span.Name, Fonts.Sans, FontWeight.Normal, 12, isSelected ? _primary : _onSurface, nameX, y, nameWidth, rowHeight, TextAlignment.Left);
         }
 
         var bar = vm.Viewport.GetBar(vm.Analysis.RelativeStart(span), vm.Analysis.RelativeEnd(span));
@@ -405,37 +421,37 @@ public sealed class TimelineView : Control
         }
 
         var barY = y + ((rowHeight - _barHeight) / 2f);
-        Color fill;
-        Color stroke;
-        Color textColor;
+        IBrush fill;
+        IBrush stroke;
+        IBrush textColor;
         float strokeSize;
         if (isSelected)
         {
-            fill = _palette.PrimaryContainer;
-            stroke = _palette.Primary;
-            textColor = _palette.OnPrimaryContainer;
+            fill = _primaryContainer;
+            stroke = _primary;
+            textColor = _onPrimaryContainer;
             strokeSize = 2;
         }
         else if (isOpen)
         {
-            fill = _palette.WarningContainer;
-            stroke = _palette.Warning;
-            textColor = _palette.OnWarningContainer;
+            fill = _warningContainer;
+            stroke = _warning;
+            textColor = _onWarningContainer;
             strokeSize = 1;
         }
         else
         {
-            fill = _palette.SurfaceContainerHigh;
-            stroke = _palette.Outline;
-            textColor = _palette.OnSurface;
+            fill = _barFill;
+            stroke = _barStroke;
+            textColor = _onSurface;
             strokeSize = 1;
         }
 
         var barRect = new Rect(barX, barY, barWidth, _barHeight);
-        context.FillRectangle(Ui.Brush(fill), barRect);
+        context.FillRectangle(fill, barRect);
         var barPen = isOpen
-            ? new Pen(Ui.Brush(stroke), strokeSize, new DashStyle(new double[] { 3, 2 }, 0))
-            : new Pen(Ui.Brush(stroke), strokeSize);
+            ? new Pen(stroke, strokeSize, new DashStyle(new double[] { 3, 2 }, 0))
+            : new Pen(stroke, strokeSize);
         context.DrawRectangle(barPen, barRect, 0);
 
         if (barWidth >= 26)
@@ -475,13 +491,13 @@ public sealed class TimelineView : Control
         var trackWidth = _scrollbarWidth - 4;
         var trackY = rulerHeight + 2;
         var trackHeight = rowsHeight - 4;
-        context.FillRectangle(Ui.Brush(_palette.SurfaceContainer), new Rect(trackX, trackY, trackWidth, trackHeight));
+        context.FillRectangle(_track, new Rect(trackX, trackY, trackWidth, trackHeight));
         var thumbHeight = Math.Max(24f, trackHeight * (rowsHeight / totalHeight));
         var thumbY = trackY + ((trackHeight - thumbHeight) * (float)(_scrollY / maxScroll));
-        context.FillRectangle(Ui.Brush(_palette.SurfaceContainerHighest), new Rect(trackX, thumbY, trackWidth, thumbHeight));
+        context.FillRectangle(_thumb, new Rect(trackX, thumbY, trackWidth, thumbHeight));
     }
 
-    private static void DrawText(DrawingContext context, string text, FontFamily family, FontWeight weight, double size, Color color, double x, double y, double width, double height, TextAlignment alignment)
+    private static void DrawText(DrawingContext context, string text, FontFamily family, FontWeight weight, double size, IBrush brush, double x, double y, double width, double height, TextAlignment alignment)
     {
         if (width <= 0 || height <= 0)
         {
@@ -494,7 +510,7 @@ public sealed class TimelineView : Control
             FlowDirection.LeftToRight,
             new Typeface(family, FontStyle.Normal, weight),
             size,
-            Ui.Brush(color))
+            brush)
         {
             MaxTextWidth = width,
             MaxLineCount = 1,
@@ -520,6 +536,9 @@ public sealed class TimelineView : Control
             Brushes.Black);
         return formatted.Width;
     }
+
+    private static Color ToColor(IBrush brush)
+        => brush is SolidColorBrush solid ? solid.Color : Colors.Transparent;
 
     private double MaxScroll()
     {

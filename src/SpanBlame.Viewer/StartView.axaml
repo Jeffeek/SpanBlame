@@ -1,0 +1,159 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpanBlame.Viewer.ViewModels"
+             xmlns:v="using:SpanBlame.Viewer"
+             x:Class="SpanBlame.Viewer.StartView"
+             x:DataType="vm:StartViewModel">
+  <Grid ColumnDefinitions="5*,1,7*" Background="{DynamicResource SurfaceBrush}">
+
+    <!-- Left: open / dropzone -->
+    <Border Grid.Column="0" Background="{DynamicResource SurfaceContainerLowBrush}" Padding="24">
+      <Grid RowDefinitions="*,Auto">
+
+        <StackPanel Spacing="16">
+          <TextBlock Classes="headlineLg" Foreground="{DynamicResource OnSurfaceBrush}" Text="Open snapshot" />
+          <TextBlock Classes="bodyMd wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                     Text="Inspect CPU time, allocations, and wall-clock latency from a SpanBlame JSON capture (version 1), or diff two runs by span identity." />
+
+          <!-- Dropzone: content + dashed outline overlay -->
+          <Grid x:Name="Dropzone">
+            <Border Background="{DynamicResource SurfaceContainerLowestBrush}" Padding="16">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <TextBlock Classes="icon" FontSize="20" Foreground="{DynamicResource PrimaryBrush}" Text="&#xE9FC;" />
+                  <TextBlock Grid.Column="1" Classes="headlineSm wrap" Foreground="{DynamicResource OnSurfaceBrush}"
+                             Text="Drop one snapshot to inspect, or two to compare" />
+                </Grid>
+                <TextBlock Classes="bodySm wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                           Text="Supports SpanBlame JSON (version 1). All data stays local." />
+                <TextBlock Classes="bodySm wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                           Text="Reads local .json files directly from disk. Never attaches to processes or opens network sockets." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="primary" Command="{Binding OpenFileCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="icon" FontSize="16" Foreground="{DynamicResource OnPrimaryBrush}" Text="&#xE2C8;" />
+                      <TextBlock Classes="buttonLabel" Foreground="{DynamicResource OnPrimaryBrush}" Text="Open file…" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="secondary" Command="{Binding OpenCompareCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="icon" FontSize="16" Foreground="{DynamicResource OnSurfaceBrush}" Text="&#xE915;" />
+                      <TextBlock Classes="buttonLabel" Foreground="{DynamicResource OnSurfaceBrush}" Text="Pick two to diff…" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <v:DashedOutline Stroke="{DynamicResource OutlineBrush}" />
+          </Grid>
+
+          <StackPanel Spacing="4" Margin="0,8,0,0">
+            <TextBlock Classes="labelMd" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="What is a snapshot?" />
+            <TextBlock Classes="bodySm wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                       Text="A snapshot is a version 1 SpanBlame JSON ledger written by an instrumented .NET process. It lists Activity spans with attributed CPU time, allocated bytes, and wall-clock duration. Timestamps are Stopwatch ticks relative to the run — read-only and offline." />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Shortcuts footer -->
+        <StackPanel Grid.Row="1" Spacing="8">
+          <Border Height="1" Background="{DynamicResource OutlineVariantBrush}" />
+          <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Shortcuts" />
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Ctrl+O · Open snapshot" />
+            <TextBlock Grid.Column="1" Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Ctrl+Shift+O · Compare" />
+            <TextBlock Grid.Row="1" Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Ctrl+Tab · Switch tab" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Ctrl+, · Settings" />
+          </Grid>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border Grid.Column="1" Width="1" Background="{DynamicResource OutlineVariantBrush}" />
+
+    <!-- Right: recent snapshots -->
+    <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" Padding="24">
+      <Grid RowDefinitions="Auto,*">
+
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+          <TextBlock Classes="headlineMd" Foreground="{DynamicResource OnSurfaceBrush}" Text="Recent snapshots" />
+          <TextBlock Grid.Column="1" Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding RecentCountText}" />
+          <Button Grid.Column="3" Classes="link" HorizontalAlignment="Right"
+                  Foreground="{DynamicResource OnSurfaceVariantBrush}" Content="Clear history"
+                  IsVisible="{Binding ShowClearLink}" Command="{Binding BeginClearHistoryCommand}" />
+          <Border Grid.Column="0" Grid.ColumnSpan="4" Height="1" Margin="0,8,0,0"
+                  VerticalAlignment="Bottom" Background="{DynamicResource OutlineVariantBrush}" />
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="12" Margin="0,12,0,0">
+
+            <!-- Clear-history confirmation -->
+            <Border Background="{DynamicResource ErrorContainerBrush}" BorderBrush="{DynamicResource ErrorBrush}"
+                    BorderThickness="1" Padding="12" IsVisible="{Binding ConfirmingClearHistory}">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="bodySm wrap" Foreground="{DynamicResource OnErrorContainerBrush}" Text="{Binding ConfirmMessage}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Classes="secondary" Content="Cancel" Command="{Binding CancelClearHistoryCommand}" />
+                  <Button Classes="danger" Content="Clear history" Command="{Binding ClearHistoryCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <TextBlock Classes="bodySm wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                       Text="No recent snapshots. Open a snapshot to see it here."
+                       IsVisible="{Binding IsRecentEmpty}" />
+
+            <StackPanel Spacing="0" IsVisible="{Binding HasRecentFiles}">
+              <!-- Header -->
+              <Border Background="{DynamicResource SurfaceContainerBrush}" BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="1">
+                <Grid ColumnDefinitions="*,90,110,140,130">
+                  <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Snapshot" Margin="12,6,0,6" />
+                  <TextBlock Grid.Column="1" Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Spans" TextAlignment="Right" Margin="0,6,12,6" />
+                  <TextBlock Grid.Column="2" Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Duration" TextAlignment="Right" Margin="0,6,12,6" />
+                  <TextBlock Grid.Column="3" Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Captured" TextAlignment="Right" Margin="0,6,12,6" />
+                  <TextBlock Grid.Column="4" Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Actions" TextAlignment="Right" Margin="0,6,12,6" />
+                </Grid>
+              </Border>
+              <Border Background="{DynamicResource SurfaceContainerLowestBrush}" BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="1">
+                <ItemsControl ItemsSource="{Binding RecentFiles}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RecentFileViewModel">
+                      <Border BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="*,90,110,140,130" Margin="0,8">
+                          <StackPanel Spacing="2" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Classes="monoMd"
+                                       Foreground="{Binding IsMissing, Converter={x:Static v:Conv.MissingText}}"
+                                       TextDecorations="{Binding IsMissing, Converter={x:Static v:Conv.Strikethrough}}"
+                                       Text="{Binding FileName}" />
+                            <TextBlock Classes="bodySm"
+                                       Foreground="{Binding IsMissing, Converter={x:Static v:Conv.SubtitleText}}"
+                                       Text="{Binding Subtitle}" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="1" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                                     Foreground="{Binding IsMissing, Converter={x:Static v:Conv.MissingText}}" Text="{Binding SpansText}" />
+                          <TextBlock Grid.Column="2" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                                     Foreground="{Binding IsMissing, Converter={x:Static v:Conv.MissingText}}" Text="{Binding DurationText}" />
+                          <TextBlock Grid.Column="3" Classes="bodySm" TextAlignment="Right" Margin="0,0,12,0"
+                                     Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding CapturedText}" />
+                          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <Button Classes="link" Foreground="{DynamicResource OnSurfaceVariantBrush}" Content="Remove"
+                                    IsVisible="{Binding IsMissing}" Command="{Binding RemoveCommand}" />
+                            <Button Classes="link" Foreground="{DynamicResource PrimaryBrush}" Content="Open"
+                                    IsVisible="{Binding IsPresent}" Command="{Binding OpenCommand}" />
+                            <Button Classes="link" Foreground="{DynamicResource OnSurfaceVariantBrush}" Content="Diff"
+                                    IsVisible="{Binding IsPresent}" Command="{Binding DiffCommand}" />
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

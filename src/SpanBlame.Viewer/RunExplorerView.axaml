@@ -1,0 +1,359 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpanBlame.Viewer.ViewModels"
+             xmlns:v="using:SpanBlame.Viewer"
+             xmlns:blame="using:SpanBlame"
+             x:Class="SpanBlame.Viewer.RunExplorerView"
+             x:DataType="vm:RunExplorerViewModel">
+  <Grid RowDefinitions="40,Auto,Auto,*" Background="{DynamicResource SurfaceBrush}">
+
+    <!-- Toolbar -->
+    <Border Grid.Row="0" Background="{DynamicResource SurfaceContainerLowBrush}" Padding="12,0"
+            BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalAlignment="Center" MaxWidth="640" HorizontalAlignment="Left">
+          <Border Classes="searchBox">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <TextBlock Classes="icon" FontSize="16" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{x:Static v:Icons.Search}" />
+              <TextBox x:Name="SearchBox" Grid.Column="1" Classes="search"
+                       PlaceholderText="Filter by span name, source, or trace ID (Ctrl+F)"
+                       Text="{Binding Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            </Grid>
+          </Border>
+          <Border Grid.Column="1" Classes="pickerBox">
+            <ComboBox Classes="picker" Width="116"
+                      ItemsSource="{Binding KindLabels}"
+                      SelectedIndex="{Binding KindIndex, Mode=TwoWay}" />
+          </Border>
+        </Grid>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Right">
+          <Border Padding="8,4" CornerRadius="2" Background="{DynamicResource SurfaceContainerHighBrush}"
+                  VerticalAlignment="Center" Cursor="Hand"
+                  IsVisible="{Binding HasWindow}" ToolTip.Tip="Selected time range — click to clear"
+                  PointerPressed="OnClearWindow">
+            <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding WindowText}" />
+          </Border>
+          <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding FilterInfoText}" />
+          <Button Classes="link" Content="Reset" Foreground="{DynamicResource PrimaryBrush}"
+                  IsVisible="{Binding HasActiveFilters}" Command="{Binding ResetFiltersCommand}" />
+          <Button Classes="secondary" Command="{Binding CompareWithCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="icon" FontSize="16" Foreground="{DynamicResource OnSurfaceBrush}" Text="{x:Static v:Icons.CompareArrows}" />
+              <TextBlock Classes="buttonLabel" Foreground="{DynamicResource OnSurfaceBrush}" Text="Compare with…" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Summary strip -->
+    <Border Grid.Row="1" Background="{DynamicResource SurfaceContainerLowestBrush}" Padding="12,8"
+            BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="24" VerticalAlignment="Center">
+          <StackPanel Spacing="0">
+            <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Spans" />
+            <TextBlock Classes="monoLg" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding SpanCountText}" />
+          </StackPanel>
+          <StackPanel Spacing="0">
+            <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Total duration" />
+            <TextBlock Classes="monoLg" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding TotalDurationText}" />
+          </StackPanel>
+          <StackPanel Spacing="0">
+            <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="CPU time" />
+            <TextBlock Classes="monoLg" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding CpuTimeText}" />
+          </StackPanel>
+          <StackPanel Spacing="0">
+            <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Allocated" />
+            <TextBlock Classes="monoLg" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding AllocatedText}" />
+          </StackPanel>
+          <StackPanel Spacing="0">
+            <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Clock" />
+            <TextBlock Classes="monoMd" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding ClockText}" />
+          </StackPanel>
+        </StackPanel>
+
+        <Border Grid.Column="1" CornerRadius="2" Background="{DynamicResource WarningContainerBrush}"
+                BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Padding="12,4"
+                VerticalAlignment="Center" IsVisible="{Binding HasOpenSpans}">
+          <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="12">
+            <TextBlock Classes="icon" FontSize="15" Foreground="{DynamicResource OnWarningContainerBrush}" Text="{x:Static v:Icons.Warning}" />
+            <TextBlock Grid.Column="1" Classes="labelSm" Foreground="{DynamicResource OnWarningContainerBrush}" Text="{Binding OpenSpansText}" />
+            <Button Grid.Column="2" Classes="link underline" Foreground="{DynamicResource OnWarningContainerBrush}"
+                    Content="Isolate" Command="{Binding IsolateOpenSpansCommand}" />
+          </Grid>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- Hierarchy warning -->
+    <Border Grid.Row="2" Background="{DynamicResource WarningContainerBrush}" BorderBrush="{DynamicResource WarningBrush}"
+            BorderThickness="1" Padding="12,8" IsVisible="{Binding HasHierarchyWarning}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+        <TextBlock Classes="icon" FontSize="18" Foreground="{DynamicResource WarningBrush}" Text="{x:Static v:Icons.Warning}" />
+        <TextBlock Grid.Column="1" Classes="bodySm wrap" Foreground="{DynamicResource OnWarningContainerBrush}" Text="{Binding HierarchyWarningText}" />
+        <Button Grid.Column="2" Classes="link underline" HorizontalAlignment="Right"
+                Foreground="{DynamicResource OnWarningContainerBrush}" Content="Show affected"
+                Command="{Binding ShowAffectedCommand}" />
+      </Grid>
+    </Border>
+
+    <!-- Content -->
+    <Grid Grid.Row="3">
+
+      <!-- Empty state -->
+      <Grid Background="{DynamicResource SurfaceBrush}" IsVisible="{Binding IsEmptySnapshot}">
+        <StackPanel Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Classes="icon" FontSize="24" HorizontalAlignment="Center"
+                     Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{x:Static v:Icons.Inbox}" />
+          <TextBlock Classes="headlineSm" HorizontalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}" Text="No spans in this snapshot" />
+          <TextBlock Classes="bodySm wrap" HorizontalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding EmptySnapshotText}" />
+          <Button Classes="secondary" HorizontalAlignment="Center" Content="Close tab" Command="{Binding CloseTabCommand}" />
+        </StackPanel>
+      </Grid>
+
+      <!-- Workspace -->
+      <Grid ColumnDefinitions="*,Auto" Background="{DynamicResource SurfaceBrush}" IsVisible="{Binding HasSpans}">
+
+        <Grid RowDefinitions="42*,1,58*">
+          <!-- Timeline pane -->
+          <Grid RowDefinitions="Auto,*" Background="{DynamicResource SurfaceContainerLowestBrush}">
+            <Border Height="32" Background="{DynamicResource SurfaceContainerLowBrush}" Padding="12,0"
+                    BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="headlineSm" Foreground="{DynamicResource OnSurfaceBrush}"
+                           Text="Timeline · relative to earliest start (+0.00 ms)" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Classes="monoSm" Margin="0,0,8,0" Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                             Text="Shift+Drag to range · 0 to fit" />
+                  <Button Classes="small" Content="−" ToolTip.Tip="Zoom out" Command="{Binding ZoomOutCommand}" />
+                  <Button Classes="small" Content="+" ToolTip.Tip="Zoom in" Command="{Binding ZoomInCommand}" />
+                  <Button Classes="small" Content="Fit" FontFamily="{x:Static v:Fonts.Sans}" ToolTip.Tip="Fit timeline to window" Command="{Binding FitCommand}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <v:TimelineView Grid.Row="1" />
+          </Grid>
+
+          <Border Grid.Row="1" Height="1" Background="{DynamicResource OutlineVariantBrush}" />
+
+          <!-- Bottom pane -->
+          <Grid Grid.Row="2" RowDefinitions="32,26,*" Background="{DynamicResource SurfaceContainerLowestBrush}">
+
+            <Grid ColumnDefinitions="Auto,*" Background="{DynamicResource SurfaceContainerLowBrush}">
+              <StackPanel Orientation="Horizontal" Spacing="0">
+                <StackPanel Spacing="0" Cursor="Hand" PointerPressed="OnRollupsTab">
+                  <TextBlock Text="Rollups" FontSize="12" FontWeight="Medium" Margin="16,6"
+                             FontFamily="{x:Static v:Fonts.Sans}"
+                             Foreground="{Binding IsRollupsTab, Converter={x:Static v:Conv.ActiveText}}" />
+                  <Border Height="2" Background="{Binding IsRollupsTab, Converter={x:Static v:Conv.TabUnderline}}" />
+                </StackPanel>
+                <StackPanel Spacing="0" Cursor="Hand" PointerPressed="OnTopTab">
+                  <TextBlock Text="Top consumers" FontSize="12" FontWeight="Medium" Margin="16,6"
+                             FontFamily="{x:Static v:Fonts.Sans}"
+                             Foreground="{Binding IsTopTab, Converter={x:Static v:Conv.ActiveText}}" />
+                  <Border Height="2" Background="{Binding IsTopTab, Converter={x:Static v:Conv.TabUnderline}}" />
+                </StackPanel>
+              </StackPanel>
+
+              <TextBlock Grid.Column="1" Classes="monoSm" HorizontalAlignment="Right" Margin="0,0,12,0"
+                         Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                         IsVisible="{Binding IsRollupsTab}" Text="{Binding RollupMetaText}" />
+
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right"
+                          VerticalAlignment="Center" Margin="0,0,12,0" IsVisible="{Binding IsTopTab}">
+                <Button Classes="link" Content="Duration" Command="{Binding SelectMetricCommand}"
+                        CommandParameter="{x:Static blame:SpanCostMetric.Duration}"
+                        Foreground="{Binding IsDurationMetric, Converter={x:Static v:Conv.ActiveText}}" />
+                <Button Classes="link" Content="CPU time" Command="{Binding SelectMetricCommand}"
+                        CommandParameter="{x:Static blame:SpanCostMetric.CpuTime}"
+                        Foreground="{Binding IsCpuMetric, Converter={x:Static v:Conv.ActiveText}}" />
+                <Button Classes="link" Content="Allocated bytes" Command="{Binding SelectMetricCommand}"
+                        CommandParameter="{x:Static blame:SpanCostMetric.AllocatedBytes}"
+                        Foreground="{Binding IsAllocatedMetric, Converter={x:Static v:Conv.ActiveText}}" />
+              </StackPanel>
+            </Grid>
+
+            <!-- Column header strip -->
+            <Border Grid.Row="1" Background="{DynamicResource SurfaceContainerBrush}"
+                    BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="0,0,0,1">
+              <Grid>
+                <Grid ColumnDefinitions="*,90,130,110,110" IsVisible="{Binding IsRollupsTab}">
+                  <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Span name" Margin="12,0,0,0" />
+                  <TextBlock Grid.Column="1" Classes="labelSm" TextAlignment="Right" Margin="0,0,12,0" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Count" />
+                  <TextBlock Grid.Column="2" Classes="labelSm" TextAlignment="Right" Margin="0,0,12,0" Foreground="{DynamicResource PrimaryBrush}" Text="Total duration ↓" />
+                  <TextBlock Grid.Column="3" Classes="labelSm" TextAlignment="Right" Margin="0,0,12,0" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Total CPU" />
+                  <TextBlock Grid.Column="4" Classes="labelSm" TextAlignment="Right" Margin="0,0,12,0" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Allocated" />
+                </Grid>
+                <Grid ColumnDefinitions="*,120,110,110" IsVisible="{Binding IsTopTab}">
+                  <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Span name" Margin="12,0,0,0" />
+                  <TextBlock Grid.Column="1" Classes="labelSm" TextAlignment="Right" Margin="0,0,12,0"
+                             Foreground="{Binding IsDurationMetric, Converter={x:Static v:Conv.ActiveText}}" Text="{Binding TopDurationHeader}" />
+                  <TextBlock Grid.Column="2" Classes="labelSm" TextAlignment="Right" Margin="0,0,12,0"
+                             Foreground="{Binding IsCpuMetric, Converter={x:Static v:Conv.ActiveText}}" Text="{Binding TopCpuHeader}" />
+                  <TextBlock Grid.Column="3" Classes="labelSm" TextAlignment="Right" Margin="0,0,12,0"
+                             Foreground="{Binding IsAllocatedMetric, Converter={x:Static v:Conv.ActiveText}}" Text="{Binding TopAllocatedHeader}" />
+                </Grid>
+              </Grid>
+            </Border>
+
+            <!-- Rollups list -->
+            <ListBox Grid.Row="2" Classes="table" ItemContainerTheme="{StaticResource RowItem}"
+                     ItemsSource="{Binding RollupRows}" IsVisible="{Binding IsRollupsTab}"
+                     SelectionMode="Single" AutoScrollToSelectedItem="False">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem"><Setter Property="Background" Value="Transparent" /></Style>
+                <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:RollupRowViewModel">
+                  <Grid ColumnDefinitions="*,90,130,110,110" Height="{Binding RowHeight}"
+                        Background="{Binding IsSelected, Converter={x:Static v:Conv.RowBackground}}"
+                        PointerPressed="OnRowClick">
+                    <TextBlock Classes="bodySm" TextTrimming="CharacterEllipsis" Margin="12,0,0,0"
+                               Foreground="{Binding IsSelected, Converter={x:Static v:Conv.RowInk}}" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                               Foreground="{Binding IsSelected, Converter={x:Static v:Conv.RowInk}}" Text="{Binding CountText}" />
+                    <TextBlock Grid.Column="2" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                               Foreground="{Binding IsSelected, Converter={x:Static v:Conv.RowInk}}" Text="{Binding DurationText}" />
+                    <TextBlock Grid.Column="3" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                               Foreground="{Binding IsSelected, Converter={x:Static v:Conv.RowVariantInk}}" Text="{Binding CpuText}" />
+                    <TextBlock Grid.Column="4" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                               Foreground="{Binding IsSelected, Converter={x:Static v:Conv.RowVariantInk}}" Text="{Binding AllocatedText}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- Top consumers list -->
+            <ListBox Grid.Row="2" Classes="table" ItemContainerTheme="{StaticResource RowItem}"
+                     ItemsSource="{Binding TopRows}" IsVisible="{Binding IsTopTab}"
+                     SelectionMode="Single" AutoScrollToSelectedItem="False">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem"><Setter Property="Background" Value="Transparent" /></Style>
+                <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:TopConsumerRowViewModel">
+                  <Grid ColumnDefinitions="*,120,110,110" Height="{Binding RowHeight}"
+                        Background="{Binding IsSelected, Converter={x:Static v:Conv.RowBackground}}"
+                        PointerPressed="OnRowClick">
+                    <TextBlock Classes="bodySm" TextTrimming="CharacterEllipsis" Margin="12,0,0,0"
+                               Foreground="{Binding IsSelected, Converter={x:Static v:Conv.RowInk}}" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                               Foreground="{Binding IsSelected, Converter={x:Static v:Conv.RowInk}}" Text="{Binding DurationText}" />
+                    <TextBlock Grid.Column="2" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                               Foreground="{Binding IsSelected, Converter={x:Static v:Conv.RowVariantInk}}" Text="{Binding CpuText}" />
+                    <TextBlock Grid.Column="3" Classes="monoMd" TextAlignment="Right" Margin="0,0,12,0"
+                               Foreground="{Binding IsSelected, Converter={x:Static v:Conv.RowVariantInk}}" Text="{Binding AllocatedText}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Grid>
+
+        <!-- Inspector -->
+        <Grid Grid.Column="1" ColumnDefinitions="1,320" IsVisible="{Binding InspectorVisible}">
+          <Border Grid.Column="0" Width="1" Background="{DynamicResource OutlineVariantBrush}" />
+          <Grid Grid.Column="1" RowDefinitions="Auto,*" Background="{DynamicResource SurfaceContainerLowBrush}">
+
+            <Border Grid.Row="0" Height="32" Background="{DynamicResource SurfaceContainerLowBrush}" Padding="12,0"
+                    BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="headlineSm" Foreground="{DynamicResource OnSurfaceBrush}" Text="Span detail" />
+                <Button Grid.Column="1" Classes="link" Content="Ctrl+I" HorizontalAlignment="Right"
+                        FontFamily="{x:Static v:Fonts.Mono}" Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                        Command="{Binding ToggleInspectorCommand}" />
+              </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1">
+              <StackPanel Spacing="16" Margin="12">
+                <TextBlock Classes="bodySm wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                           IsVisible="{Binding HasNoSelectedSpan}" Text="Select a span in the timeline or a table to inspect it." />
+
+                <StackPanel Spacing="16" IsVisible="{Binding HasSelectedSpan}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBlock Classes="headlineMd wrap" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding InspectorSpanName}" />
+                    <Button Grid.Column="1" Classes="iconLink" ToolTip.Tip="Copy span name" Command="{Binding CopySpanNameCommand}">
+                      <TextBlock Classes="icon" FontSize="14" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{x:Static v:Icons.ContentCopy}" />
+                    </Button>
+                  </Grid>
+                  <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding InspectorSubtitle}" />
+                  <Border Height="1" Background="{DynamicResource OutlineVariantBrush}" />
+
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Relative start" />
+                      <TextBlock Grid.Column="1" Classes="monoMd" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding InspectorRelativeStartText}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Duration" />
+                      <TextBlock Grid.Column="1" Classes="monoMd" TextAlignment="Right"
+                                 Foreground="{Binding InspectorIsOpen, Converter={x:Static v:Conv.OpenValueText}}" Text="{Binding InspectorDurationText}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="CPU time" />
+                      <TextBlock Grid.Column="1" Classes="monoMd" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding InspectorCpuText}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Allocated" />
+                      <TextBlock Grid.Column="1" Classes="monoMd" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding InspectorAllocatedText}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Parent" />
+                      <Grid Grid.Column="1">
+                        <Button Classes="link underline" HorizontalAlignment="Right" Content="{Binding ParentLabel}"
+                                FontFamily="{x:Static v:Fonts.Mono}" Foreground="{DynamicResource PrimaryBrush}"
+                                IsVisible="{Binding HasParent}" Command="{Binding SelectParentCommand}" />
+                        <TextBlock Classes="monoMd" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                                   Text="—" IsVisible="{Binding HasNoParent}" />
+                      </Grid>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Children" />
+                      <TextBlock Grid.Column="1" Classes="monoMd" TextAlignment="Right" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding InspectorChildrenText}" />
+                    </Grid>
+                  </StackPanel>
+
+                  <Border Height="1" Background="{DynamicResource OutlineVariantBrush}" />
+
+                  <StackPanel Spacing="4">
+                    <TextBlock Classes="labelSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="Raw capture ticks &amp; IDs" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                      <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding TraceIdLine}" />
+                      <Button Grid.Column="1" Classes="iconLink" ToolTip.Tip="Copy to clipboard"
+                              IsVisible="{Binding HasTraceId}" Command="{Binding CopyTraceIdCommand}">
+                        <TextBlock Classes="icon" FontSize="14" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{x:Static v:Icons.ContentCopy}" />
+                      </Button>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                      <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding SpanIdLine}" />
+                      <Button Grid.Column="1" Classes="iconLink" ToolTip.Tip="Copy to clipboard"
+                              IsVisible="{Binding HasSpanId}" Command="{Binding CopySpanIdCommand}">
+                        <TextBlock Classes="icon" FontSize="14" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{x:Static v:Icons.ContentCopy}" />
+                      </Button>
+                    </Grid>
+                    <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding DurationTicksLine}" />
+                    <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding AllocatedBytesLine}" />
+                    <TextBlock Classes="monoSm" Foreground="{DynamicResource OnSurfaceVariantBrush}" Text="{Binding CpuTicksLine}" />
+                  </StackPanel>
+
+                  <Button Classes="secondary" HorizontalAlignment="Left" Command="{Binding ToggleSubtreeCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="icon" FontSize="16" Foreground="{DynamicResource OnSurfaceBrush}" Text="{x:Static v:Icons.AccountTree}" />
+                      <TextBlock Classes="buttonLabel" Foreground="{DynamicResource OnSurfaceBrush}" Text="{Binding SubtreeButtonText}" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Grid>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

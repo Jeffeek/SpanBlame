@@ -332,10 +332,13 @@ public sealed partial class RunExplorerViewModel : ObservableObject, IShortcutTa
 
     public void SelectFromTimeline(long? spanId) => SetSelection(spanId, reveal: false);
 
+    [RelayCommand]
     public void ZoomIn() => Zoom(1.25);
 
+    [RelayCommand]
     public void ZoomOut() => Zoom(0.8);
 
+    [RelayCommand]
     public void Fit()
     {
         Viewport.Fit();
