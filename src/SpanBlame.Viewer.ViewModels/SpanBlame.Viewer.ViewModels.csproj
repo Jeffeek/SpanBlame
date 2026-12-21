@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>SpanBlame.Viewer.ViewModels</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SpanBlame\SpanBlame.csproj" />
+    <ProjectReference Include="..\SpanBlame.Viewer.Core\SpanBlame.Viewer.Core.csproj" />
+  </ItemGroup>
+</Project>

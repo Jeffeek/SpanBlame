@@ -1,110 +1,87 @@
 using System.ComponentModel;
-using System.Diagnostics;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
-using Avalonia.Input;
-using Avalonia.Input.Platform;
+using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
 using SpanBlame.Viewer.Core;
+using SpanBlame.Viewer.ViewModels;
 
 namespace SpanBlame.Viewer;
 
-/// <summary>Run Explorer: timeline, rollups / top consumers, filters, and the span inspector.</summary>
-public sealed class RunExplorerView : UserControl, IShortcutTarget
+/// <summary>Run Explorer view: bound timeline, tables, filters, and span inspector.</summary>
+public sealed class RunExplorerView : UserControl
 {
-    private const int _topConsumerLimit = 100;
-
-    private static readonly string[] _kindLabels = ["Kind: All", "Server", "Client", "Internal", "Producer", "Consumer"];
-    private static readonly ActivityKind?[] _kindValues = [null, ActivityKind.Server, ActivityKind.Client, ActivityKind.Internal, ActivityKind.Producer, ActivityKind.Consumer];
-
-    private readonly MainPage _host;
-    private readonly RunTabState _runTab;
-    private readonly RunDocument _document;
-    private readonly RunAnalysis _analysis;
-    private readonly RunExplorerState _state;
-    private readonly Palette _p;
-    private readonly ViewerSettings _settings;
-
-    private TimelineView _timeline = null!;
+    private RunExplorerViewModel? _vm;
+    private bool _subscribed;
     private TextBox _searchEntry = null!;
-    private ComboBox _kindPicker = null!;
-    private TextBlock _windowPill = null!;
-    private Border _windowPillBox = null!;
-    private TextBlock _filterInfo = null!;
-    private TextBlock _resetLink = null!;
-    private Grid _warningHost = null!;
-    private Grid _inspectorColumn = null!;
-    private ContentControl _inspectorHost = null!;
-    private ContentControl _bottomHeaderHost = null!;
-    private Grid _bottomColumnsHost = null!;
-    private ListBox _rollupsList = null!;
-    private ListBox _topList = null!;
-    private List<RollupRowVm> _rollupRows = [];
-    private List<TopRowVm> _topRows = [];
-    private RollupRowVm? _selectedRollup;
-    private TopRowVm? _selectedTop;
-    private bool _suppressFilterEvents;
 
-    public RunExplorerView(MainPage host, RunTabState runTab, Palette palette, ViewerSettings settings)
+    public RunExplorerView()
     {
-        _host = host;
-        _runTab = runTab;
-        _document = runTab.Document!;
-        _analysis = _document.Analysis;
-        _state = runTab.Explorer!;
-        _p = palette;
-        _settings = settings;
-        Content = Build();
-    }
-
-    public bool HandleShortcut(ShortcutKind kind)
-    {
-        switch (kind)
-        {
-            case ShortcutKind.FocusSearch:
-                _searchEntry.Focus();
-                return true;
-            case ShortcutKind.ToggleInspector:
-                _state.InspectorVisible = !_state.InspectorVisible;
-                _inspectorColumn.IsVisible = _state.InspectorVisible;
-                return true;
-            case ShortcutKind.Clear:
-                ClearOneLevel();
-                return true;
-            case ShortcutKind.ZoomIn:
-                _timeline.ZoomIn();
-                return true;
-            case ShortcutKind.ZoomOut:
-                _timeline.ZoomOut();
-                return true;
-            case ShortcutKind.Fit:
-                _timeline.Fit();
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    private Grid Build()
-    {
+        var p = Palette.Current;
         var root = new Grid
         {
             RowDefinitions = Ui.Rows(Metrics.Px(Metrics.ToolbarHeight), Metrics.Auto, Metrics.Auto, Metrics.Star),
-            Background = Ui.Brush(_p.Surface),
+            Background = Ui.Brush(p.Surface),
         };
-        root.Put(Ui.WithBottomHairline(BuildToolbar(), _p.OutlineVariant), 0, 0);
-        root.Put(BuildSummaryStrip(), 0, 1);
-        _warningHost = new Grid();
-        root.Put(_warningHost, 0, 2);
-        root.Put(BuildWorkspace(), 0, 3);
-        RebuildWarnings();
-        return root;
+        root.Put(Ui.WithBottomHairline(BuildToolbar(p), p.OutlineVariant), 0, 0);
+        root.Put(BuildSummaryStrip(p), 0, 1);
+        root.Put(BuildWarning(p), 0, 2);
+        var content = new Grid();
+        content.Children.Add(BuildEmptyState(p).WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.IsEmptySnapshot)));
+        content.Children.Add(BuildWorkspace(p).WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.HasSpans)));
+        root.Put(content, 0, 3);
+        Content = root;
     }
 
-    private Border BuildToolbar()
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        Detach();
+        _vm = DataContext as RunExplorerViewModel;
+        Attach();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Attach();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Detach();
+    }
+
+    private void Attach()
+    {
+        if (_vm is null || _subscribed)
+        {
+            return;
+        }
+
+        _subscribed = true;
+        _vm.FocusSearchRequested += OnFocusSearch;
+    }
+
+    private void Detach()
+    {
+        if (_vm is null || !_subscribed)
+        {
+            return;
+        }
+
+        _subscribed = false;
+        _vm.FocusSearchRequested -= OnFocusSearch;
+    }
+
+    private void OnFocusSearch() => _searchEntry.Focus();
+
+    private Border BuildToolbar(Palette p)
     {
         var grid = new Grid
         {
@@ -120,34 +97,14 @@ public sealed class RunExplorerView : UserControl, IShortcutTarget
             MaxWidth = 640,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        _searchEntry = new TextBox
-        {
-            PlaceholderText = "Filter by span name, source, or trace ID (Ctrl+F)",
-            Text = _state.Query,
-        };
-        _searchEntry.TextChanged += (_, _) =>
-        {
-            if (_suppressFilterEvents)
-            {
-                return;
-            }
+        _searchEntry = new TextBox { PlaceholderText = "Filter by span name, source, or trace ID (Ctrl+F)" };
+        _searchEntry.WithBinding(TextBox.TextProperty, nameof(RunExplorerViewModel.Query), BindingMode.TwoWay);
+        left.Put(Ui.SearchBox(_searchEntry, p), 0, 0);
 
-            _state.Query = _searchEntry.Text ?? string.Empty;
-            ApplyFilter();
-        };
-        left.Put(Ui.SearchBox(_searchEntry, _p), 0, 0);
-
-        _kindPicker = Ui.Picker(_kindLabels, KindIndex(_state.Kind), 116, _p, index =>
-        {
-            if (_suppressFilterEvents)
-            {
-                return;
-            }
-
-            _state.Kind = index >= 0 && index < _kindValues.Length ? _kindValues[index] : null;
-            ApplyFilter();
-        });
-        left.Put(Ui.PickerBox(_kindPicker, _p.SurfaceContainerLowest, _p.OutlineVariant), 1, 0);
+        var kindPicker = Ui.Picker(p, 116)
+            .WithBinding(ItemsControl.ItemsSourceProperty, nameof(RunExplorerViewModel.KindLabels))
+            .WithBinding(SelectingItemsControl.SelectedIndexProperty, nameof(RunExplorerViewModel.KindIndex), BindingMode.TwoWay);
+        left.Put(Ui.PickerBox(kindPicker, p.SurfaceContainerLowest, p.OutlineVariant), 1, 0);
         grid.Put(left, 0, 0);
 
         var right = new StackPanel
@@ -158,210 +115,273 @@ public sealed class RunExplorerView : UserControl, IShortcutTarget
             HorizontalAlignment = HorizontalAlignment.Right,
         };
 
-        _windowPill = Ui.Label(string.Empty, Type.MonoSm, _p.OnSurfaceVariant);
-        _windowPillBox = Ui.Box(_windowPill, _p.SurfaceContainerHigh, null, Metrics.RadiusXs, new Thickness(8, 4));
-        _windowPillBox.VerticalAlignment = VerticalAlignment.Center;
-        ToolTip.SetTip(_windowPillBox, "Selected time range — click to clear");
-        Ui.Clickable(_windowPillBox, () =>
-        {
-            _state.Range = null;
-            ApplyFilter();
-        });
-        right.Children.Add(_windowPillBox);
+        var windowPill = Ui.BoundLabel(nameof(RunExplorerViewModel.WindowText), Type.MonoSm, p.OnSurfaceVariant);
+        var windowPillBox = Ui.Box(windowPill, p.SurfaceContainerHigh, null, Metrics.RadiusXs, new Thickness(8, 4))
+            .WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.HasWindow));
+        windowPillBox.VerticalAlignment = VerticalAlignment.Center;
+        ToolTip.SetTip(windowPillBox, "Selected time range — click to clear");
+        Ui.Clickable(windowPillBox, () => Execute(vm => vm.ClearWindowCommand.Execute(null)));
+        right.Children.Add(windowPillBox);
 
-        _filterInfo = Ui.Label(string.Empty, Type.MonoSm, _p.OnSurfaceVariant);
-        right.Children.Add(_filterInfo);
+        right.Children.Add(Ui.BoundLabel(nameof(RunExplorerViewModel.FilterInfoText), Type.MonoSm, p.OnSurfaceVariant));
 
-        _resetLink = Ui.Link("Reset", ClearAllFilters, _p.Primary, Type.LabelSm);
-        right.Children.Add(_resetLink);
+        var reset = Ui.Link("Reset", () => Execute(vm => vm.ResetFiltersCommand.Execute(null)), p.Primary, Type.LabelSm)
+            .WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.HasActiveFilters));
+        right.Children.Add(reset);
 
-        right.Children.Add(Ui.SecondaryButton("Compare with…", () => _host.CompareWithDocument(_document), _p, Icons.CompareArrows));
+        var compare = Ui.SecondaryButton("Compare with…", p, Icons.CompareArrows)
+            .WithBinding(Button.CommandProperty, nameof(RunExplorerViewModel.CompareWithCommand));
+        right.Children.Add(compare);
         grid.Put(right, 1, 0);
 
-        UpdateToolbarIndicators();
-        return new Border { Background = Ui.Brush(_p.SurfaceContainerLow), Padding = new Thickness(12, 0), Child = grid };
+        return new Border { Background = Ui.Brush(p.SurfaceContainerLow), Padding = new Thickness(12, 0), Child = grid };
     }
 
-    private Grid BuildSummaryStrip()
+    private Grid BuildSummaryStrip(Palette p)
     {
-        var summary = _analysis.Summary;
         var grid = new Grid
         {
             ColumnDefinitions = Ui.Columns(Metrics.Star, Metrics.Auto),
         };
 
         var cells = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24, VerticalAlignment = VerticalAlignment.Center };
-        cells.Children.Add(Ui.StatCell("Spans", ValueFormatter.FormatCount(summary.SpanCount), _p));
-        cells.Children.Add(Ui.StatCell("Total duration", ValueFormatter.FormatDuration(summary.TotalDuration, _settings.Duration), _p));
-        cells.Children.Add(Ui.StatCell("CPU time", ValueFormatter.FormatDuration(summary.TotalCpuTime, _settings.Duration), _p));
-        cells.Children.Add(Ui.StatCell("Allocated", ValueFormatter.FormatBytes(summary.TotalAllocatedBytes, _settings.Bytes), _p));
-        cells.Children.Add(Ui.StatCell("Clock", ValueFormatter.FormatFrequency(summary.StopwatchFrequency), _p, secondary: true));
+        cells.Children.Add(Ui.BoundStatCell("Spans", nameof(RunExplorerViewModel.SpanCountText), p));
+        cells.Children.Add(Ui.BoundStatCell("Total duration", nameof(RunExplorerViewModel.TotalDurationText), p));
+        cells.Children.Add(Ui.BoundStatCell("CPU time", nameof(RunExplorerViewModel.CpuTimeText), p));
+        cells.Children.Add(Ui.BoundStatCell("Allocated", nameof(RunExplorerViewModel.AllocatedText), p));
+        cells.Children.Add(Ui.BoundStatCell("Clock", nameof(RunExplorerViewModel.ClockText), p, secondary: true));
         grid.Put(cells, 0, 0);
 
-        if (summary.OpenSpanCount > 0)
-        {
-            var badge = new Grid { ColumnDefinitions = Ui.Columns(Metrics.Auto, Metrics.Auto, Metrics.Auto), ColumnSpacing = 12 };
-            badge.Put(Ui.Icon(Icons.Warning, 15, _p.OnWarningContainer), 0, 0);
-            badge.Put(Ui.Label($"{ValueFormatter.Plural(summary.OpenSpanCount, "open span", "open spans")} (endTimestamp = 0)", Type.LabelSm, _p.OnWarningContainer), 1, 0);
-            badge.Put(Ui.Link("Isolate", () =>
-            {
-                _state.OpenOnly = true;
-                ApplyFilter();
-            }, _p.OnWarningContainer, Type.LabelSm, underline: true), 2, 0);
-            var box = Ui.Box(badge, _p.WarningContainer, _p.Warning, Metrics.RadiusXs, new Thickness(12, 4));
-            box.VerticalAlignment = VerticalAlignment.Center;
-            grid.Put(box, 1, 0);
-        }
+        var badge = new Grid { ColumnDefinitions = Ui.Columns(Metrics.Auto, Metrics.Auto, Metrics.Auto), ColumnSpacing = 12 };
+        badge.Put(Ui.Icon(Icons.Warning, 15, p.OnWarningContainer), 0, 0);
+        badge.Put(Ui.BoundLabel(nameof(RunExplorerViewModel.OpenSpansText), Type.LabelSm, p.OnWarningContainer), 1, 0);
+        badge.Put(
+            Ui.Link("Isolate", () => Execute(vm => vm.IsolateOpenSpansCommand.Execute(null)), p.OnWarningContainer, Type.LabelSm, underline: true),
+            2,
+            0);
+        var box = Ui.Box(badge, p.WarningContainer, p.Warning, Metrics.RadiusXs, new Thickness(12, 4))
+            .WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.HasOpenSpans));
+        box.VerticalAlignment = VerticalAlignment.Center;
+        grid.Put(box, 1, 0);
 
-        return Ui.WithBottomHairline(new Border { Background = Ui.Brush(_p.SurfaceContainerLowest), Padding = new Thickness(12, 8), Child = grid }, _p.OutlineVariant);
+        return Ui.WithBottomHairline(new Border { Background = Ui.Brush(p.SurfaceContainerLowest), Padding = new Thickness(12, 8), Child = grid }, p.OutlineVariant);
     }
 
-    private void RebuildWarnings()
+    private Border BuildWarning(Palette p)
     {
-        _warningHost.Children.Clear();
-        var summary = _analysis.Summary;
-        if (summary.HierarchyWarningCount <= 0)
+        var grid = new Grid
         {
-            return;
-        }
-
-        var n = summary.HierarchyWarningCount;
-        var message = $"Hierarchy warning: {n} {(n == 1 ? "span references" : "spans reference")} a missing parent or form a cycle; shown at root level.";
-        _warningHost.Children.Add(Ui.Banner(false, message, "Show affected", () =>
-        {
-            _state.AffectedOnly = true;
-            ApplyFilter();
-        }, _p));
+            ColumnDefinitions = Ui.Columns(Metrics.Auto, Metrics.Star, Metrics.Auto),
+            ColumnSpacing = 8,
+        };
+        grid.Put(Ui.Icon(Icons.Warning, 18, p.Warning), 0, 0);
+        grid.Put(Ui.BoundLabel(nameof(RunExplorerViewModel.HierarchyWarningText), Type.BodySm, p.OnWarningContainer, wrap: true), 1, 0);
+        var showAffected = Ui.Link("Show affected", () => Execute(vm => vm.ShowAffectedCommand.Execute(null)), p.OnWarningContainer, Type.LabelSm, underline: true);
+        showAffected.HorizontalAlignment = HorizontalAlignment.Right;
+        grid.Put(showAffected, 2, 0);
+        return Ui.Box(grid, p.WarningContainer, p.Warning, 0, new Thickness(12, 8))
+            .WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.HasHierarchyWarning));
     }
 
-    private Grid BuildWorkspace()
+    private static Grid BuildEmptyState(Palette p)
     {
-        if (_analysis.Summary.IsEmpty)
-        {
-            return BuildEmptyState();
-        }
-
-        var workspace = new Grid
-        {
-            ColumnDefinitions = Ui.Columns(Metrics.Star, Metrics.Auto),
-            Background = Ui.Brush(_p.Surface),
-        };
-
-        var left = new Grid
-        {
-            RowDefinitions = Ui.Rows(Metrics.StarOf(42), Metrics.Px(1), Metrics.StarOf(58)),
-        };
-        left.Put(BuildTimelinePane(), 0, 0);
-        left.Put(Ui.Hairline(_p.OutlineVariant), 0, 1);
-        left.Put(BuildBottomPane(), 0, 2);
-        workspace.Put(left, 0, 0);
-
-        _inspectorColumn = new Grid
-        {
-            ColumnDefinitions = Ui.Columns(Metrics.Px(1), Metrics.Px(Metrics.InspectorWidth)),
-            IsVisible = _state.InspectorVisible,
-        };
-        _inspectorColumn.Put(Ui.VHairline(_p.OutlineVariant), 0, 0);
-        _inspectorHost = new ContentControl();
-        _inspectorColumn.Put(_inspectorHost, 1, 0);
-        workspace.Put(_inspectorColumn, 1, 0);
-
-        RebuildInspector();
-        return workspace;
-    }
-
-    private Grid BuildEmptyState()
-    {
-        var summary = _analysis.Summary;
         var card = new StackPanel
         {
             Spacing = 8,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        card.Children.Add(Ui.Icon(Icons.Inbox, 24, _p.OnSurfaceVariant));
-        card.Children.Add(Ui.Label("No spans in this snapshot", Type.HeadlineSm, _p.OnSurface));
-        card.Children.Add(Ui.Label(
-            $"{_document.FileName} is valid (version 1, {ValueFormatter.FormatFrequency(summary.StopwatchFrequency)}) but recorded 0 spans.",
-            Type.BodySm,
-            _p.OnSurfaceVariant,
-            wrap: true));
-        var close = Ui.SecondaryButton("Close tab", () => _host.CloseRunTab(_runTab), _p);
+        card.Children.Add(Ui.Icon(Icons.Inbox, 24, p.OnSurfaceVariant));
+        card.Children.Add(Ui.Label("No spans in this snapshot", Type.HeadlineSm, p.OnSurface));
+        card.Children.Add(Ui.BoundLabel(nameof(RunExplorerViewModel.EmptySnapshotText), Type.BodySm, p.OnSurfaceVariant, wrap: true));
+        var close = Ui.SecondaryButton("Close tab", p).WithBinding(Button.CommandProperty, nameof(RunExplorerViewModel.CloseTabCommand));
         close.HorizontalAlignment = HorizontalAlignment.Center;
         card.Children.Add(close);
-        var root = new Grid { Background = Ui.Brush(_p.Surface) };
+        var root = new Grid { Background = Ui.Brush(p.Surface) };
         root.Children.Add(card);
         return root;
     }
 
-    private Grid BuildTimelinePane()
+    private Grid BuildWorkspace(Palette p)
+    {
+        var workspace = new Grid
+        {
+            ColumnDefinitions = Ui.Columns(Metrics.Star, Metrics.Auto),
+            Background = Ui.Brush(p.Surface),
+        };
+
+        var left = new Grid
+        {
+            RowDefinitions = Ui.Rows(Metrics.StarOf(42), Metrics.Px(1), Metrics.StarOf(58)),
+        };
+        left.Put(BuildTimelinePane(p), 0, 0);
+        left.Put(Ui.Hairline(p.OutlineVariant), 0, 1);
+        left.Put(BuildBottomPane(p), 0, 2);
+        workspace.Put(left, 0, 0);
+
+        var inspectorColumn = new Grid
+        {
+            ColumnDefinitions = Ui.Columns(Metrics.Px(1), Metrics.Px(Metrics.InspectorWidth)),
+        }.WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.InspectorVisible));
+        inspectorColumn.Put(Ui.VHairline(p.OutlineVariant), 0, 0);
+        inspectorColumn.Put(BuildInspector(p), 1, 0);
+        workspace.Put(inspectorColumn, 1, 0);
+
+        return workspace;
+    }
+
+    private Grid BuildTimelinePane(Palette p)
     {
         var grid = new Grid
         {
             RowDefinitions = Ui.Rows(Metrics.Auto, Metrics.Star),
-            Background = Ui.Brush(_p.SurfaceContainerLowest),
+            Background = Ui.Brush(p.SurfaceContainerLowest),
         };
 
         var header = new Grid { ColumnDefinitions = Ui.Columns(Metrics.Star, Metrics.Auto) };
-        header.Put(Ui.Label("Timeline · relative to earliest start (+0.00 ms)", Type.HeadlineSm, _p.OnSurface), 0, 0);
+        header.Put(Ui.Label("Timeline · relative to earliest start (+0.00 ms)", Type.HeadlineSm, p.OnSurface), 0, 0);
 
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        var hint = Ui.Label("Shift+Drag to range · 0 to fit", Type.MonoSm, _p.OnSurfaceVariant);
+        var hint = Ui.Label("Shift+Drag to range · 0 to fit", Type.MonoSm, p.OnSurfaceVariant);
         hint.Margin = new Thickness(0, 0, 8, 0);
         controls.Children.Add(hint);
-        controls.Children.Add(SmallButton("−", "Zoom out", () => _timeline.ZoomOut()));
-        controls.Children.Add(SmallButton("+", "Zoom in", () => _timeline.ZoomIn()));
-        controls.Children.Add(SmallButton("Fit", "Fit timeline to window", () => _timeline.Fit(), mono: false));
+        controls.Children.Add(SmallButton("−", "Zoom out", () => Execute(vm => vm.ZoomOut()), p));
+        controls.Children.Add(SmallButton("+", "Zoom in", () => Execute(vm => vm.ZoomIn()), p));
+        controls.Children.Add(SmallButton("Fit", "Fit timeline to window", () => Execute(vm => vm.Fit()), p, mono: false));
         header.Put(controls, 1, 0);
-        var headerBox = new Border { Background = Ui.Brush(_p.SurfaceContainerLow), Padding = new Thickness(12, 0), Height = Metrics.PaneHeaderHeight, Child = header };
-        grid.Put(Ui.WithBottomHairline(headerBox, _p.OutlineVariant), 0, 0);
+        var headerBox = new Border { Background = Ui.Brush(p.SurfaceContainerLow), Padding = new Thickness(12, 0), Height = Metrics.PaneHeaderHeight, Child = header };
+        grid.Put(Ui.WithBottomHairline(headerBox, p.OutlineVariant), 0, 0);
 
-        _timeline = new TimelineView(_analysis, _state, _p, _settings);
-        _timeline.SelectionChanged += spanId => SelectSpan(spanId, fromTimeline: true);
-        _timeline.BrushChanged += range =>
-        {
-            _state.Range = range;
-            ApplyFilter();
-        };
-        grid.Put(_timeline, 0, 1);
+        grid.Put(new TimelineView(), 0, 1);
         return grid;
     }
 
-    private Border SmallButton(string text, string tooltip, Action onClick, bool mono = true)
+    private static Border SmallButton(string text, string tooltip, Action onClick, Palette p, bool mono = true)
     {
-        var label = Ui.Label(text, mono ? Type.MonoSm : Type.LabelSm, _p.OnSurface);
-        var box = Ui.Box(label, _p.SurfaceContainerLowest, _p.OutlineVariant, Metrics.RadiusXs, new Thickness(8, 2));
+        var label = Ui.Label(text, mono ? Type.MonoSm : Type.LabelSm, p.OnSurface);
+        var box = Ui.Box(label, p.SurfaceContainerLowest, p.OutlineVariant, Metrics.RadiusXs, new Thickness(8, 2));
         box.VerticalAlignment = VerticalAlignment.Center;
         ToolTip.SetTip(box, tooltip);
         return Ui.Clickable(box, onClick);
     }
 
-    private Grid BuildBottomPane()
+    private Grid BuildBottomPane(Palette p)
     {
         var grid = new Grid
         {
             RowDefinitions = Ui.Rows(Metrics.Px(Metrics.PaneHeaderHeight), Metrics.Px(26), Metrics.Star),
-            Background = Ui.Brush(_p.SurfaceContainerLowest),
+            Background = Ui.Brush(p.SurfaceContainerLowest),
         };
 
-        _bottomHeaderHost = new ContentControl();
-        grid.Put(Ui.WithBottomHairline(_bottomHeaderHost, _p.OutlineVariant), 0, 0);
+        var header = new Grid
+        {
+            ColumnDefinitions = Ui.Columns(Metrics.Auto, Metrics.Star),
+            Background = Ui.Brush(p.SurfaceContainerLow),
+        };
+        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
+        tabs.Children.Add(BuildBottomTab("Rollups", 0, nameof(RunExplorerViewModel.IsRollupsTab), p));
+        tabs.Children.Add(BuildBottomTab("Top consumers", 1, nameof(RunExplorerViewModel.IsTopTab), p));
+        header.Put(tabs, 0, 0);
 
-        _bottomColumnsHost = new Grid { Background = Ui.Brush(_p.SurfaceContainer) };
-        grid.Put(Ui.WithBottomHairline(_bottomColumnsHost, _p.OutlineVariant), 0, 1);
+        var meta = Ui.BoundLabel(nameof(RunExplorerViewModel.RollupMetaText), Type.MonoSm, p.OnSurfaceVariant)
+            .WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.IsRollupsTab));
+        meta.HorizontalAlignment = HorizontalAlignment.Right;
+        meta.Margin = new Thickness(0, 0, 12, 0);
+        header.Put(meta, 1, 0);
 
-        _rollupsList = BuildList();
-        _rollupsList.ItemTemplate = new FuncDataTemplate<RollupRowVm>((vm, _) => vm is null ? null : BuildRollupRow(vm));
-        _topList = BuildList();
-        _topList.ItemTemplate = new FuncDataTemplate<TopRowVm>((vm, _) => vm is null ? null : BuildTopRow(vm));
-        grid.Put(_rollupsList, 0, 2);
-        grid.Put(_topList, 0, 2);
+        var toggles = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0),
+        }.WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.IsTopTab));
+        toggles.Children.Add(MetricLink("Duration", SpanCostMetric.Duration, nameof(RunExplorerViewModel.IsDurationMetric), p));
+        toggles.Children.Add(MetricLink("CPU time", SpanCostMetric.CpuTime, nameof(RunExplorerViewModel.IsCpuMetric), p));
+        toggles.Children.Add(MetricLink("Allocated bytes", SpanCostMetric.AllocatedBytes, nameof(RunExplorerViewModel.IsAllocatedMetric), p));
+        header.Put(toggles, 1, 0);
+        grid.Put(Ui.WithBottomHairline(header, p.OutlineVariant), 0, 0);
 
-        RebuildBottom();
+        var columnsHost = new Grid { Background = Ui.Brush(p.SurfaceContainer) };
+        columnsHost.Children.Add(BuildRollupColumns(p).WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.IsRollupsTab)));
+        columnsHost.Children.Add(BuildTopColumns(p).WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.IsTopTab)));
+        grid.Put(Ui.WithBottomHairline(columnsHost, p.OutlineVariant), 0, 1);
+
+        var rollupsList = BuildList<RollupRowViewModel>(BuildRollupRow)
+            .WithBinding(ItemsControl.ItemsSourceProperty, nameof(RunExplorerViewModel.RollupRows))
+            .WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.IsRollupsTab));
+        var topList = BuildList<TopConsumerRowViewModel>(BuildTopRow)
+            .WithBinding(ItemsControl.ItemsSourceProperty, nameof(RunExplorerViewModel.TopRows))
+            .WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.IsTopTab));
+        grid.Put(rollupsList, 0, 2);
+        grid.Put(topList, 0, 2);
         return grid;
     }
 
-    private static ListBox BuildList()
+    private StackPanel BuildBottomTab(string text, int index, string activePath, Palette p)
+    {
+        var stack = new StackPanel { Spacing = 0 };
+        var label = Ui.Label(text, Type.LabelMd, p.OnSurfaceVariant)
+            .WithBinding(TextBlock.ForegroundProperty, activePath, converter: Conv.ActiveText);
+        label.Margin = new Thickness(16, 6);
+        stack.Children.Add(label);
+        stack.Children.Add(new Border { Height = 2 }
+            .WithBinding(Border.BackgroundProperty, activePath, converter: Conv.TabUnderline));
+        Ui.Clickable(stack, () => Execute(vm => vm.SelectBottomTabCommand.Execute(index)));
+        return stack;
+    }
+
+    private TextBlock MetricLink(string text, SpanCostMetric metric, string activePath, Palette p)
+    {
+        return Ui.Link(text, () => Execute(vm => vm.SelectMetricCommand.Execute(metric)), p.OnSurfaceVariant, Type.LabelSm)
+            .WithBinding(TextBlock.ForegroundProperty, activePath, converter: Conv.ActiveText);
+    }
+
+    private static GridLength[] RollupColumns() => [Metrics.Star, Metrics.Px(90), Metrics.Px(130), Metrics.Px(110), Metrics.Px(110)];
+
+    private static GridLength[] TopColumns() => [Metrics.Star, Metrics.Px(120), Metrics.Px(110), Metrics.Px(110)];
+
+    private static Grid BuildRollupColumns(Palette p)
+    {
+        var grid = new Grid { ColumnDefinitions = Ui.Columns(RollupColumns()) };
+        grid.Put(ColumnHeaderLabel("Span name", TextAlignment.Left, p), 0, 0);
+        grid.Put(ColumnHeaderLabel("Count", TextAlignment.Right, p), 1, 0);
+        grid.Put(ColumnHeaderLabel("Total duration ↓", TextAlignment.Right, p, p.Primary), 2, 0);
+        grid.Put(ColumnHeaderLabel("Total CPU", TextAlignment.Right, p), 3, 0);
+        grid.Put(ColumnHeaderLabel("Allocated", TextAlignment.Right, p), 4, 0);
+        return grid;
+    }
+
+    private static Grid BuildTopColumns(Palette p)
+    {
+        var grid = new Grid { ColumnDefinitions = Ui.Columns(TopColumns()) };
+        grid.Put(ColumnHeaderLabel("Span name", TextAlignment.Left, p), 0, 0);
+        grid.Put(BoundColumnHeader(nameof(RunExplorerViewModel.TopDurationHeader), nameof(RunExplorerViewModel.IsDurationMetric), p), 1, 0);
+        grid.Put(BoundColumnHeader(nameof(RunExplorerViewModel.TopCpuHeader), nameof(RunExplorerViewModel.IsCpuMetric), p), 2, 0);
+        grid.Put(BoundColumnHeader(nameof(RunExplorerViewModel.TopAllocatedHeader), nameof(RunExplorerViewModel.IsAllocatedMetric), p), 3, 0);
+        return grid;
+    }
+
+    private static TextBlock ColumnHeaderLabel(string text, TextAlignment alignment, Palette p, Color? color = null)
+    {
+        var label = Ui.Label(text, Type.LabelSm, color ?? p.OnSurfaceVariant);
+        label.TextAlignment = alignment;
+        label.Margin = alignment == TextAlignment.Left ? new Thickness(12, 0, 0, 0) : new Thickness(0, 0, 12, 0);
+        return label;
+    }
+
+    private static TextBlock BoundColumnHeader(string textPath, string activePath, Palette p)
+    {
+        var label = Ui.BoundLabel(textPath, Type.LabelSm, p.OnSurfaceVariant)
+            .WithBinding(TextBlock.ForegroundProperty, activePath, converter: Conv.ActiveText);
+        label.TextAlignment = TextAlignment.Right;
+        label.Margin = new Thickness(0, 0, 12, 0);
+        return label;
+    }
+
+    private static ListBox BuildList<T>(Func<T, Control> buildRow)
+        where T : class
     {
         return new ListBox
         {
@@ -371,19 +391,17 @@ public sealed class RunExplorerView : UserControl, IShortcutTarget
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
             ItemContainerTheme = Ui.RowItemTheme,
+            ItemTemplate = new FuncDataTemplate<T>((vm, _) => vm is null ? null : buildRow(vm)),
         };
     }
 
-    private static GridLength[] RollupColumns() => [Metrics.Star, Metrics.Px(90), Metrics.Px(130), Metrics.Px(110), Metrics.Px(110)];
-
-    private static GridLength[] TopColumns() => [Metrics.Star, Metrics.Px(120), Metrics.Px(110), Metrics.Px(110)];
-
-    private Grid BuildRollupRow(RollupRowVm vm)
+    private static Grid BuildRollupRow(RollupRowViewModel vm)
     {
+        var p = Palette.Current;
         var grid = new Grid
         {
             ColumnDefinitions = Ui.Columns(RollupColumns()),
-            Height = _settings.RowHeight,
+            Height = vm.RowHeight,
         };
 
         var name = CellLabel(TextAlignment.Left);
@@ -401,31 +419,34 @@ public sealed class RunExplorerView : UserControl, IShortcutTarget
 
         void Apply()
         {
-            grid.Background = Ui.Brush(vm.Background);
+            var selected = vm.IsSelected;
+            var primary = selected ? p.OnPrimaryContainer : p.OnSurface;
+            grid.Background = Ui.Brush(selected ? p.PrimaryContainer : Colors.Transparent);
             name.Text = vm.Name;
-            name.Foreground = Ui.Brush(vm.NameColor);
+            name.Foreground = Ui.Brush(primary);
             count.Text = vm.CountText;
-            count.Foreground = Ui.Brush(vm.PrimaryTextColor);
+            count.Foreground = Ui.Brush(primary);
             duration.Text = vm.DurationText;
-            duration.Foreground = Ui.Brush(vm.DurationColor);
+            duration.Foreground = Ui.Brush(vm.DurationIsOpen ? p.Warning : primary);
             cpu.Text = vm.CpuText;
-            cpu.Foreground = Ui.Brush(vm.MutedTextColor);
+            cpu.Foreground = Ui.Brush(selected ? p.OnPrimaryContainer : p.OnSurfaceVariant);
             allocated.Text = vm.AllocatedText;
-            allocated.Foreground = Ui.Brush(vm.MutedTextColor);
+            allocated.Foreground = Ui.Brush(selected ? p.OnPrimaryContainer : p.OnSurfaceVariant);
         }
 
         Apply();
         vm.PropertyChanged += (_, _) => Apply();
-        Ui.Clickable(grid, () => OnRollupRowTapped(vm), handCursor: false);
+        Ui.Clickable(grid, () => Execute(vm.SelectCommand), handCursor: false);
         return grid;
     }
 
-    private Grid BuildTopRow(TopRowVm vm)
+    private static Grid BuildTopRow(TopConsumerRowViewModel vm)
     {
+        var p = Palette.Current;
         var grid = new Grid
         {
             ColumnDefinitions = Ui.Columns(TopColumns()),
-            Height = _settings.RowHeight,
+            Height = vm.RowHeight,
         };
 
         var name = CellLabel(TextAlignment.Left);
@@ -441,20 +462,22 @@ public sealed class RunExplorerView : UserControl, IShortcutTarget
 
         void Apply()
         {
-            grid.Background = Ui.Brush(vm.Background);
+            var selected = vm.IsSelected;
+            var primary = selected ? p.OnPrimaryContainer : p.OnSurface;
+            grid.Background = Ui.Brush(selected ? p.PrimaryContainer : Colors.Transparent);
             name.Text = vm.Name;
-            name.Foreground = Ui.Brush(vm.NameColor);
+            name.Foreground = Ui.Brush(primary);
             duration.Text = vm.DurationText;
-            duration.Foreground = Ui.Brush(vm.PrimaryTextColor);
+            duration.Foreground = Ui.Brush(primary);
             cpu.Text = vm.CpuText;
-            cpu.Foreground = Ui.Brush(vm.MutedTextColor);
+            cpu.Foreground = Ui.Brush(selected ? p.OnPrimaryContainer : p.OnSurfaceVariant);
             allocated.Text = vm.AllocatedText;
-            allocated.Foreground = Ui.Brush(vm.MutedTextColor);
+            allocated.Foreground = Ui.Brush(selected ? p.OnPrimaryContainer : p.OnSurfaceVariant);
         }
 
         Apply();
         vm.PropertyChanged += (_, _) => Apply();
-        Ui.Clickable(grid, () => SelectSpan(vm.SpanId), handCursor: false);
+        Ui.Clickable(grid, () => Execute(vm.SelectCommand), handCursor: false);
         return grid;
     }
 
@@ -473,562 +496,125 @@ public sealed class RunExplorerView : UserControl, IShortcutTarget
         };
     }
 
-    private void RebuildBottom()
+    private Grid BuildInspector(Palette p)
     {
-        var isRollups = _state.BottomTab == 0;
-
-        // Tab strip + right-hand meta / metric toggle
-        var header = new Grid
-        {
-            ColumnDefinitions = Ui.Columns(Metrics.Auto, Metrics.Star),
-            Background = Ui.Brush(_p.SurfaceContainerLow),
-        };
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
-        tabs.Children.Add(BuildBottomTab("Rollups", 0, isRollups));
-        tabs.Children.Add(BuildBottomTab("Top consumers", 1, !isRollups));
-        header.Put(tabs, 0, 0);
-
-        if (isRollups)
-        {
-            var meta = Ui.Label($"{_state.View.Rollups.Count} distinct names · sorted by Duration", Type.MonoSm, _p.OnSurfaceVariant);
-            meta.HorizontalAlignment = HorizontalAlignment.Right;
-            meta.Margin = new Thickness(0, 0, 12, 0);
-            header.Put(meta, 1, 0);
-        }
-        else
-        {
-            var toggles = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 12,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 12, 0),
-            };
-            toggles.Children.Add(MetricLink("Duration", SpanCostMetric.Duration));
-            toggles.Children.Add(MetricLink("CPU time", SpanCostMetric.CpuTime));
-            toggles.Children.Add(MetricLink("Allocated bytes", SpanCostMetric.AllocatedBytes));
-            header.Put(toggles, 1, 0);
-        }
-
-        _bottomHeaderHost.Content = header;
-
-        // Column headers
-        _bottomColumnsHost.Children.Clear();
-        if (isRollups)
-        {
-            _bottomColumnsHost.ColumnDefinitions = Ui.Columns(RollupColumns());
-            _bottomColumnsHost.Put(ColumnHeader("Span name", TextAlignment.Left, false), 0, 0);
-            _bottomColumnsHost.Put(ColumnHeader("Count", TextAlignment.Right, false), 1, 0);
-            _bottomColumnsHost.Put(ColumnHeader("Total duration ↓", TextAlignment.Right, true), 2, 0);
-            _bottomColumnsHost.Put(ColumnHeader("Total CPU", TextAlignment.Right, false), 3, 0);
-            _bottomColumnsHost.Put(ColumnHeader("Allocated", TextAlignment.Right, false), 4, 0);
-
-            _rollupRows = [.. _state.View.Rollups.Select(r => new RollupRowVm(r, _p, _settings))];
-            _rollupsList.ItemsSource = _rollupRows;
-            _rollupsList.IsVisible = true;
-            _topList.IsVisible = false;
-            _selectedTop = null;
-            SyncRollupSelection();
-        }
-        else
-        {
-            _bottomColumnsHost.ColumnDefinitions = Ui.Columns(TopColumns());
-            _bottomColumnsHost.Put(ColumnHeader("Span name", TextAlignment.Left, false), 0, 0);
-            _bottomColumnsHost.Put(ColumnHeader(_state.Metric == SpanCostMetric.Duration ? "Duration ↓" : "Duration", TextAlignment.Right, _state.Metric == SpanCostMetric.Duration), 1, 0);
-            _bottomColumnsHost.Put(ColumnHeader(_state.Metric == SpanCostMetric.CpuTime ? "CPU time ↓" : "CPU time", TextAlignment.Right, _state.Metric == SpanCostMetric.CpuTime), 2, 0);
-            _bottomColumnsHost.Put(ColumnHeader(_state.Metric == SpanCostMetric.AllocatedBytes ? "Allocated ↓" : "Allocated", TextAlignment.Right, _state.Metric == SpanCostMetric.AllocatedBytes), 3, 0);
-
-            var top = _state.View.GetTopConsumers(_state.Metric, _topConsumerLimit);
-            _topRows = [.. top.Select(s => new TopRowVm(s, _p, _settings))];
-            _topList.ItemsSource = _topRows;
-            _topList.IsVisible = true;
-            _rollupsList.IsVisible = false;
-            _selectedRollup = null;
-            SyncTopSelection();
-        }
-    }
-
-    private StackPanel BuildBottomTab(string text, int index, bool active)
-    {
-        var stack = new StackPanel { Spacing = 0 };
-        var label = Ui.Label(text, Type.LabelMd, active ? _p.Primary : _p.OnSurfaceVariant);
-        label.Margin = new Thickness(16, 6);
-        stack.Children.Add(label);
-        stack.Children.Add(new Border
-        {
-            Height = 2,
-            Background = active ? Ui.Brush(_p.Primary) : Brushes.Transparent,
-        });
-        Ui.Clickable(stack, () =>
-        {
-            if (_state.BottomTab == index)
-            {
-                return;
-            }
-
-            _state.BottomTab = index;
-            RebuildBottom();
-        });
-        return stack;
-    }
-
-    private TextBlock MetricLink(string text, SpanCostMetric metric)
-    {
-        var active = _state.Metric == metric;
-        return Ui.Link(text, () =>
-        {
-            if (_state.Metric == metric)
-            {
-                return;
-            }
-
-            _state.Metric = metric;
-            RebuildBottom();
-        }, active ? _p.Primary : _p.OnSurfaceVariant, Type.LabelSm);
-    }
-
-    private TextBlock ColumnHeader(string text, TextAlignment alignment, bool active)
-    {
-        var label = Ui.Label(text, Type.LabelSm, active ? _p.Primary : _p.OnSurfaceVariant);
-        label.TextAlignment = alignment;
-        label.Margin = alignment == TextAlignment.Left ? new Thickness(12, 0, 0, 0) : new Thickness(0, 0, 12, 0);
-        return label;
-    }
-
-    private void OnRollupRowTapped(RollupRowVm vm)
-    {
-        var span = _state.View.Spans.FirstOrDefault(s => s.Name == vm.Name);
-        if (span is not null)
-        {
-            SelectSpan(span.Id);
-        }
-    }
-
-    private void SelectSpan(long? spanId, bool fromTimeline = false)
-    {
-        _state.SelectedSpanId = spanId;
-        SyncSelectionHighlight();
-        if (spanId is { } id && !fromTimeline)
-        {
-            _timeline.EnsureVisible(id);
-        }
-
-        _timeline.Refresh();
-        RebuildInspector();
-    }
-
-    private void SyncSelectionHighlight()
-    {
-        if (_selectedRollup is not null)
-        {
-            _selectedRollup.IsSelected = false;
-            _selectedRollup = null;
-        }
-
-        if (_selectedTop is not null)
-        {
-            _selectedTop.IsSelected = false;
-            _selectedTop = null;
-        }
-
-        if (_state.SelectedSpanId is not { } id)
-        {
-            return;
-        }
-
-        var span = _state.View.Spans.FirstOrDefault(s => s.Id == id);
-        if (span is null)
-        {
-            return;
-        }
-
-        _selectedRollup = _rollupRows.FirstOrDefault(r => r.Name == span.Name);
-        if (_selectedRollup is not null)
-        {
-            _selectedRollup.IsSelected = true;
-        }
-
-        _selectedTop = _topRows.FirstOrDefault(r => r.SpanId == id);
-        if (_selectedTop is not null)
-        {
-            _selectedTop.IsSelected = true;
-        }
-    }
-
-    private void SyncRollupSelection()
-    {
-        if (_selectedRollup is not null)
-        {
-            _selectedRollup.IsSelected = false;
-            _selectedRollup = null;
-        }
-
-        if (_state.SelectedSpanId is { } id)
-        {
-            var span = _state.View.Spans.FirstOrDefault(s => s.Id == id);
-            _selectedRollup = span is null ? null : _rollupRows.FirstOrDefault(r => r.Name == span.Name);
-            if (_selectedRollup is not null)
-            {
-                _selectedRollup.IsSelected = true;
-            }
-        }
-    }
-
-    private void SyncTopSelection()
-    {
-        if (_selectedTop is not null)
-        {
-            _selectedTop.IsSelected = false;
-            _selectedTop = null;
-        }
-
-        if (_state.SelectedSpanId is { } id)
-        {
-            _selectedTop = _topRows.FirstOrDefault(r => r.SpanId == id);
-            if (_selectedTop is not null)
-            {
-                _selectedTop.IsSelected = true;
-            }
-        }
-    }
-
-    private void ApplyFilter()
-    {
-        _state.Recompute(_analysis);
-        if (_state.SelectedSpanId is { } id && _state.View.Spans.All(s => s.Id != id))
-        {
-            _state.SelectedSpanId = null;
-        }
-
-        RebuildWarnings();
-        RebuildBottom();
-        UpdateToolbarIndicators();
-        _timeline.Refresh();
-        RebuildInspector();
-    }
-
-    private void ClearAllFilters()
-    {
-        _state.ClearFilters();
-        _suppressFilterEvents = true;
-        _searchEntry.Text = string.Empty;
-        _kindPicker.SelectedIndex = 0;
-        _suppressFilterEvents = false;
-        ApplyFilter();
-    }
-
-    private void ClearOneLevel()
-    {
-        if (_state.Range is not null)
-        {
-            _state.Range = null;
-            ApplyFilter();
-            return;
-        }
-
-        if (_state.SubtreeRootId is not null)
-        {
-            _state.SubtreeRootId = null;
-            ApplyFilter();
-            return;
-        }
-
-        if (_state.ToFilter().IsActive)
-        {
-            ClearAllFilters();
-        }
-    }
-
-    private void UpdateToolbarIndicators()
-    {
-        if (_state.Range is { } range)
-        {
-            _windowPill.Text = $"Window: {ValueFormatter.FormatRelative(range.Start, _settings.Duration)} – {ValueFormatter.FormatRelative(range.End, _settings.Duration)}";
-            _windowPillBox.IsVisible = true;
-        }
-        else
-        {
-            _windowPillBox.IsVisible = false;
-        }
-
-        var active = _state.ToFilter().ActiveCount;
-        _filterInfo.Text = active > 0 ? $"{active} filter{(active == 1 ? string.Empty : "s")}" : string.Empty;
-        _resetLink.IsVisible = active > 0;
-    }
-
-    private void RebuildInspector()
-    {
-        if (_inspectorHost is null)
-        {
-            return;
-        }
-
         var header = new Grid { ColumnDefinitions = Ui.Columns(Metrics.Star, Metrics.Auto) };
-        header.Put(Ui.Label("Span detail", Type.HeadlineSm, _p.OnSurface), 0, 0);
-        var hint = Ui.Link("Ctrl+I", () => HandleShortcut(ShortcutKind.ToggleInspector), _p.OnSurfaceVariant, Type.MonoSm);
+        header.Put(Ui.Label("Span detail", Type.HeadlineSm, p.OnSurface), 0, 0);
+        var hint = Ui.Link("Ctrl+I", () => Execute(vm => vm.ToggleInspectorCommand.Execute(null)), p.OnSurfaceVariant, Type.MonoSm);
         hint.HorizontalAlignment = HorizontalAlignment.Right;
         header.Put(hint, 1, 0);
 
         var body = new StackPanel { Spacing = 16, Margin = new Thickness(12) };
-        var span = _state.SelectedSpanId is { } id
-            ? _state.View.Spans.FirstOrDefault(s => s.Id == id) ?? _document.Snapshot.Spans.FirstOrDefault(s => s.Id == id)
-            : null;
-        if (span is null)
-        {
-            body.Children.Add(Ui.Label("Select a span in the timeline or a table to inspect it.", Type.BodySm, _p.OnSurfaceVariant, wrap: true));
-        }
-        else
-        {
-            BuildInspectorBody(body, span);
-        }
+        body.Children.Add(Ui.Label("Select a span in the timeline or a table to inspect it.", Type.BodySm, p.OnSurfaceVariant, wrap: true)
+            .WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.HasNoSelectedSpan)));
 
-        var grid = new Grid { RowDefinitions = Ui.Rows(Metrics.Auto, Metrics.Star), Background = Ui.Brush(_p.SurfaceContainerLow) };
-        var headerBox = new Border { Background = Ui.Brush(_p.SurfaceContainerLow), Padding = new Thickness(12, 0), Height = Metrics.PaneHeaderHeight, Child = header };
-        grid.Put(Ui.WithBottomHairline(headerBox, _p.OutlineVariant), 0, 0);
-        grid.Put(new ScrollViewer { Content = body }, 0, 1);
-        _inspectorHost.Content = grid;
-    }
+        var detail = new StackPanel { Spacing = 16 }
+            .WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.HasSelectedSpan));
 
-    private void BuildInspectorBody(StackPanel body, SpanRecord span)
-    {
-        var isOpen = span.EndTimestamp == 0;
-        var row = _analysis.Rows.FirstOrDefault(r => r.Span.Id == span.Id);
-
-        // Title
         var titleGrid = new Grid { ColumnDefinitions = Ui.Columns(Metrics.Star, Metrics.Auto), ColumnSpacing = 4 };
-        titleGrid.Put(Ui.Label(span.Name, Type.HeadlineMd, _p.OnSurface, wrap: true), 0, 0);
-        var copyName = Ui.Icon(Icons.ContentCopy, 14, _p.OnSurfaceVariant);
+        titleGrid.Put(Ui.BoundLabel(nameof(RunExplorerViewModel.InspectorSpanName), Type.HeadlineMd, p.OnSurface, wrap: true), 0, 0);
+        var copyName = Ui.Icon(Icons.ContentCopy, 14, p.OnSurfaceVariant);
         ToolTip.SetTip(copyName, "Copy span name");
-        Ui.Clickable(copyName, () => CopyText(span.Name));
+        Ui.Clickable(copyName, () => Execute(vm => vm.CopySpanNameCommand.Execute(null)));
         titleGrid.Put(copyName, 1, 0);
-        body.Children.Add(titleGrid);
-        body.Children.Add(Ui.Label($"{span.Source} · {span.Kind} · ledger #{span.Id}", Type.MonoSm, _p.OnSurfaceVariant));
-        body.Children.Add(Ui.Hairline(_p.OutlineVariant));
+        detail.Children.Add(titleGrid);
 
-        // Fields
+        detail.Children.Add(Ui.BoundLabel(nameof(RunExplorerViewModel.InspectorSubtitle), Type.MonoSm, p.OnSurfaceVariant));
+        detail.Children.Add(Ui.Hairline(p.OutlineVariant));
+
         var fields = new StackPanel { Spacing = 8 };
-        Field(fields, "Relative start", Value(ValueFormatter.FormatRelative(_analysis.RelativeStart(span), _settings.Duration), _p.OnSurface));
-        Field(fields, "Duration", isOpen
-            ? Value("open", _p.Warning)
-            : Value(ValueFormatter.FormatDuration(span.Duration, _settings.Duration), _p.OnSurface));
-        Field(fields, "CPU time", Value(ValueFormatter.FormatDuration(span.CpuTime, _settings.Duration), _p.OnSurface));
-        Field(fields, "Allocated", Value(ValueFormatter.FormatBytes(span.AllocatedBytes, _settings.Bytes), _p.OnSurface));
+        Field(fields, "Relative start", ValueLabel(nameof(RunExplorerViewModel.InspectorRelativeStartText), p), p);
+        Field(
+            fields,
+            "Duration",
+            ValueLabel(nameof(RunExplorerViewModel.InspectorDurationText), p)
+                .WithBinding(TextBlock.ForegroundProperty, nameof(RunExplorerViewModel.InspectorIsOpen), converter: Conv.OpenValueText),
+            p);
+        Field(fields, "CPU time", ValueLabel(nameof(RunExplorerViewModel.InspectorCpuText), p), p);
+        Field(fields, "Allocated", ValueLabel(nameof(RunExplorerViewModel.InspectorAllocatedText), p), p);
 
-        if (span.ParentId != 0 && _document.Snapshot.Spans.FirstOrDefault(s => s.Id == span.ParentId) is { } parent)
-        {
-            var link = Ui.Link($"#{parent.Id} {parent.Name}", () => SelectSpan(parent.Id), _p.Primary, Type.MonoSm, underline: true);
-            link.HorizontalAlignment = HorizontalAlignment.Right;
-            Field(fields, "Parent", link);
-        }
-        else
-        {
-            Field(fields, "Parent", Value("—", _p.OnSurfaceVariant));
-        }
+        var parentLink = Ui.Link(string.Empty, () => Execute(vm => vm.SelectParentCommand.Execute(null)), p.Primary, Type.MonoSm, underline: true)
+            .WithBinding(TextBlock.TextProperty, nameof(RunExplorerViewModel.ParentLabel))
+            .WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.HasParent));
+        parentLink.HorizontalAlignment = HorizontalAlignment.Right;
+        var noParent = Ui.Label("—", Type.MonoMd, p.OnSurfaceVariant)
+            .WithBinding(Visual.IsVisibleProperty, nameof(RunExplorerViewModel.HasNoParent));
+        noParent.TextAlignment = TextAlignment.Right;
+        var parentCell = new Grid();
+        parentCell.Children.Add(parentLink);
+        parentCell.Children.Add(noParent);
+        Field(fields, "Parent", parentCell, p);
+        Field(fields, "Children", ValueLabel(nameof(RunExplorerViewModel.InspectorChildrenText), p), p);
+        detail.Children.Add(fields);
 
-        Field(fields, "Children", Value(ValueFormatter.FormatCount(row?.ChildCount ?? 0), _p.OnSurface));
-        body.Children.Add(fields);
+        detail.Children.Add(Ui.Hairline(p.OutlineVariant));
 
-        // Raw capture data
-        body.Children.Add(Ui.Hairline(_p.OutlineVariant));
         var raw = new StackPanel { Spacing = 4 };
-        raw.Children.Add(Ui.Label("Raw capture ticks & IDs", Type.LabelSm, _p.OnSurfaceVariant));
-        var traceHex = span.TraceId == default ? "—" : span.TraceId.ToHexString();
-        var spanHex = span.SpanId == default ? "—" : span.SpanId.ToHexString();
-        raw.Children.Add(RawLine($"traceId: {traceHex}", span.TraceId == default ? null : traceHex));
-        raw.Children.Add(RawLine($"spanId: {spanHex}", span.SpanId == default ? null : spanHex));
-        raw.Children.Add(RawLine($"durationTicks: {ValueFormatter.FormatTicks(span.Duration.Ticks)}", null));
-        raw.Children.Add(RawLine($"allocatedBytes: {ValueFormatter.FormatCount(span.AllocatedBytes)}", null));
-        raw.Children.Add(RawLine($"cpuTicks: {ValueFormatter.FormatCount(span.CpuTicks)}", null));
-        body.Children.Add(raw);
+        raw.Children.Add(Ui.Label("Raw capture ticks & IDs", Type.LabelSm, p.OnSurfaceVariant));
+        raw.Children.Add(RawLine(nameof(RunExplorerViewModel.TraceIdLine), nameof(RunExplorerViewModel.HasTraceId), vm => vm.CopyTraceIdCommand.Execute(null), p));
+        raw.Children.Add(RawLine(nameof(RunExplorerViewModel.SpanIdLine), nameof(RunExplorerViewModel.HasSpanId), vm => vm.CopySpanIdCommand.Execute(null), p));
+        raw.Children.Add(RawLine(nameof(RunExplorerViewModel.DurationTicksLine), null, null, p));
+        raw.Children.Add(RawLine(nameof(RunExplorerViewModel.AllocatedBytesLine), null, null, p));
+        raw.Children.Add(RawLine(nameof(RunExplorerViewModel.CpuTicksLine), null, null, p));
+        detail.Children.Add(raw);
 
-        // Subtree action
-        var subtreeActive = _state.SubtreeRootId == span.Id;
-        var subtreeButton = Ui.SecondaryButton(
-            subtreeActive ? "Clear subtree" : "Filter to subtree",
-            () =>
-            {
-                _state.SubtreeRootId = subtreeActive ? null : span.Id;
-                ApplyFilter();
-            },
-            _p,
-            Icons.AccountTree);
-        body.Children.Add(subtreeButton);
+        detail.Children.Add(
+            Ui.BoundSecondaryButton(nameof(RunExplorerViewModel.SubtreeButtonText), p, Icons.AccountTree)
+                .WithBinding(Button.CommandProperty, nameof(RunExplorerViewModel.ToggleSubtreeCommand)));
+
+        body.Children.Add(detail);
+
+        var grid = new Grid { RowDefinitions = Ui.Rows(Metrics.Auto, Metrics.Star), Background = Ui.Brush(p.SurfaceContainerLow) };
+        var headerBox = new Border { Background = Ui.Brush(p.SurfaceContainerLow), Padding = new Thickness(12, 0), Height = Metrics.PaneHeaderHeight, Child = header };
+        grid.Put(Ui.WithBottomHairline(headerBox, p.OutlineVariant), 0, 0);
+        grid.Put(new ScrollViewer { Content = body }, 0, 1);
+        return grid;
     }
 
-    private void Field(StackPanel fields, string label, Control value)
+    private static void Field(StackPanel fields, string label, Control value, Palette p)
     {
         var grid = new Grid { ColumnDefinitions = Ui.Columns(Metrics.Star, Metrics.Auto) };
-        grid.Put(Ui.Label(label, Type.LabelSm, _p.OnSurfaceVariant), 0, 0);
+        grid.Put(Ui.Label(label, Type.LabelSm, p.OnSurfaceVariant), 0, 0);
         grid.Put(value, 1, 0);
         fields.Children.Add(grid);
     }
 
-    private static TextBlock Value(string text, Color color)
+    private static TextBlock ValueLabel(string path, Palette p)
     {
-        var label = Ui.Label(text, Type.MonoMd, color);
+        var label = Ui.BoundLabel(path, Type.MonoMd, p.OnSurface);
         label.TextAlignment = TextAlignment.Right;
         return label;
     }
 
-    private Grid RawLine(string text, string? copyValue)
+    private Grid RawLine(string textPath, string? copyVisibilityPath, Action<RunExplorerViewModel>? copy, Palette p)
     {
         var grid = new Grid { ColumnDefinitions = Ui.Columns(Metrics.Star, Metrics.Auto), ColumnSpacing = 4 };
-        grid.Put(Ui.Label(text, Type.MonoSm, _p.OnSurfaceVariant), 0, 0);
-        if (copyValue is not null)
+        grid.Put(Ui.BoundLabel(textPath, Type.MonoSm, p.OnSurfaceVariant), 0, 0);
+        if (copyVisibilityPath is not null && copy is not null)
         {
-            var copy = Ui.Icon(Icons.ContentCopy, 14, _p.OnSurfaceVariant);
-            ToolTip.SetTip(copy, "Copy to clipboard");
-            Ui.Clickable(copy, () => CopyText(copyValue));
-            grid.Put(copy, 1, 0);
+            var icon = Ui.Icon(Icons.ContentCopy, 14, p.OnSurfaceVariant)
+                .WithBinding(Visual.IsVisibleProperty, copyVisibilityPath);
+            ToolTip.SetTip(icon, "Copy to clipboard");
+            Ui.Clickable(icon, () => Execute(copy));
+            grid.Put(icon, 1, 0);
         }
 
         return grid;
     }
 
-    private void CopyText(string text)
+    private void Execute(Action<RunExplorerViewModel> action)
     {
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard is not null)
+        if (DataContext is RunExplorerViewModel vm)
         {
-            _ = clipboard.SetTextAsync(text);
+            action(vm);
         }
     }
 
-    private static int KindIndex(ActivityKind? kind)
+    private static void Execute(ICommand command)
     {
-        for (var i = 0; i < _kindValues.Length; i++)
+        if (command.CanExecute(null))
         {
-            if (_kindValues[i] == kind)
-            {
-                return i;
-            }
-        }
-
-        return 0;
-    }
-}
-
-public sealed class RollupRowVm : INotifyPropertyChanged
-{
-    private readonly Palette _p;
-    private bool _selected;
-
-    public RollupRowVm(RollupRow row, Palette palette, ViewerSettings settings)
-    {
-        _p = palette;
-        Name = row.Name;
-        CountText = ValueFormatter.FormatCount(row.Count);
-        DurationIsOpen = row.HasOpenSpans;
-        DurationText = row.HasOpenSpans ? "open" : ValueFormatter.FormatDuration(row.TotalDuration, settings.Duration);
-        CpuText = ValueFormatter.FormatDuration(row.TotalCpuTime, settings.Duration);
-        AllocatedText = ValueFormatter.FormatBytes(row.TotalAllocatedBytes, settings.Bytes);
-    }
-
-    public string Name { get; }
-
-    public string CountText { get; }
-
-    public string DurationText { get; }
-
-    public bool DurationIsOpen { get; }
-
-    public string CpuText { get; }
-
-    public string AllocatedText { get; }
-
-    public bool IsSelected
-    {
-        get => _selected;
-        set
-        {
-            if (_selected == value)
-            {
-                return;
-            }
-
-            _selected = value;
-            Raise(nameof(Background));
-            Raise(nameof(NameColor));
-            Raise(nameof(PrimaryTextColor));
-            Raise(nameof(MutedTextColor));
-            Raise(nameof(DurationColor));
+            command.Execute(null);
         }
     }
-
-    public Color Background => _selected ? _p.PrimaryContainer : Colors.Transparent;
-
-    public Color NameColor => _selected ? _p.OnPrimaryContainer : _p.OnSurface;
-
-    public Color PrimaryTextColor => _selected ? _p.OnPrimaryContainer : _p.OnSurface;
-
-    public Color MutedTextColor => _selected ? _p.OnPrimaryContainer : _p.OnSurfaceVariant;
-
-    public Color DurationColor => DurationIsOpen ? _p.Warning : PrimaryTextColor;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-}
-
-public sealed class TopRowVm : INotifyPropertyChanged
-{
-    private readonly Palette _p;
-    private bool _selected;
-
-    public TopRowVm(SpanRecord span, Palette palette, ViewerSettings settings)
-    {
-        _p = palette;
-        SpanId = span.Id;
-        Name = span.Name;
-        DurationText = span.EndTimestamp == 0 ? "open" : ValueFormatter.FormatDuration(span.Duration, settings.Duration);
-        DurationIsOpen = span.EndTimestamp == 0;
-        CpuText = ValueFormatter.FormatDuration(span.CpuTime, settings.Duration);
-        AllocatedText = ValueFormatter.FormatBytes(span.AllocatedBytes, settings.Bytes);
-    }
-
-    public long SpanId { get; }
-
-    public string Name { get; }
-
-    public string DurationText { get; }
-
-    public bool DurationIsOpen { get; }
-
-    public string CpuText { get; }
-
-    public string AllocatedText { get; }
-
-    public bool IsSelected
-    {
-        get => _selected;
-        set
-        {
-            if (_selected == value)
-            {
-                return;
-            }
-
-            _selected = value;
-            Raise(nameof(Background));
-            Raise(nameof(NameColor));
-            Raise(nameof(PrimaryTextColor));
-            Raise(nameof(MutedTextColor));
-            Raise(nameof(DurationColor));
-        }
-    }
-
-    public Color Background => _selected ? _p.PrimaryContainer : Colors.Transparent;
-
-    public Color NameColor => _selected ? _p.OnPrimaryContainer : _p.OnSurface;
-
-    public Color PrimaryTextColor => _selected ? _p.OnPrimaryContainer : _p.OnSurface;
-
-    public Color MutedTextColor => _selected ? _p.OnPrimaryContainer : _p.OnSurfaceVariant;
-
-    public Color DurationColor => DurationIsOpen ? _p.Warning : PrimaryTextColor;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

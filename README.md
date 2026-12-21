@@ -156,7 +156,7 @@ The app targets `net11.0` and uses Avalonia, so it builds and runs on Windows, L
 dotnet run -c Release --project src/SpanBlame.Viewer
 ```
 
-`SpanBlame.Viewer.Core` holds the testable formatting, settings, snapshot analysis, timeline viewport, diff presentation, and loader logic.
+`SpanBlame.Viewer.Core` holds the testable formatting, settings, snapshot analysis, timeline viewport, diff presentation, and loader logic. `SpanBlame.Viewer.ViewModels` holds the UI-agnostic MVVM view models and commands (CommunityToolkit.Mvvm), so swapping the desktop UI framework only requires new views bound to the same view models; `SpanBlame.Viewer` contains the Avalonia views.
 
 Sample snapshots for trying the viewer live in `samples/snapshots/`: `orders-baseline.json` and `orders-regressed.json` (a comparable pair), `edge-cases.json` (open span, missing parent, parent cycle), and `empty.json`.
 

@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SpanBlame\SpanBlame.csproj" />
     <ProjectReference Include="..\..\src\SpanBlame.Viewer.Core\SpanBlame.Viewer.Core.csproj" />
+    <ProjectReference Include="..\..\src\SpanBlame.Viewer.ViewModels\SpanBlame.Viewer.ViewModels.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

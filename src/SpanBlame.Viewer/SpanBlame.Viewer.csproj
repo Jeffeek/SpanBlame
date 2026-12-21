@@ -22,5 +22,6 @@
   <ItemGroup>
     <ProjectReference Include="..\SpanBlame\SpanBlame.csproj" />
     <ProjectReference Include="..\SpanBlame.Viewer.Core\SpanBlame.Viewer.Core.csproj" />
+    <ProjectReference Include="..\SpanBlame.Viewer.ViewModels\SpanBlame.Viewer.ViewModels.csproj" />
   </ItemGroup>
 </Project>

@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Data;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -21,6 +23,18 @@ public static class Ui
 
     public static SolidColorBrush Brush(Color color) => new(color);
 
+    public static T WithBinding<T>(
+        this T control,
+        AvaloniaProperty property,
+        string path,
+        BindingMode mode = BindingMode.OneWay,
+        IValueConverter? converter = null)
+        where T : AvaloniaObject
+    {
+        control.Bind(property, new Binding(path) { Mode = mode, Converter = converter });
+        return control;
+    }
+
     public static TextBlock Label(string text, TextStyle style, Color color, bool wrap = false)
     {
         return new TextBlock
@@ -35,6 +49,9 @@ public static class Ui
             TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
         };
     }
+
+    public static TextBlock BoundLabel(string path, TextStyle style, Color color, bool wrap = false)
+        => Label(string.Empty, style, color, wrap).WithBinding(TextBlock.TextProperty, path);
 
     public static TextBlock Icon(string glyph, double size, Color color)
     {
@@ -127,13 +144,38 @@ public static class Ui
     public static Button PrimaryButton(string text, Action onClick, Palette p, string? glyph = null)
         => BuildButton(text, onClick, p.Primary, p.OnPrimary, null, glyph);
 
+    public static Button PrimaryButton(string text, Palette p, string? glyph = null)
+        => BuildButton(text, null, p.Primary, p.OnPrimary, null, glyph);
+
     public static Button SecondaryButton(string text, Action onClick, Palette p, string? glyph = null)
         => BuildButton(text, onClick, p.SurfaceContainerLowest, p.OnSurface, p.OutlineVariant, glyph);
+
+    public static Button SecondaryButton(string text, Palette p, string? glyph = null)
+        => BuildButton(text, null, p.SurfaceContainerLowest, p.OnSurface, p.OutlineVariant, glyph);
+
+    public static Button BoundSecondaryButton(string textPath, Palette p, string? glyph = null)
+    {
+        var button = SecondaryButton(string.Empty, p, glyph);
+        var content = (StackPanel)button.Content!;
+        var text = (TextBlock)content.Children[^1];
+        text.WithBinding(TextBlock.TextProperty, textPath);
+        return button;
+    }
 
     public static Button DangerButton(string text, Action onClick, Palette p)
         => BuildButton(text, onClick, p.Error, p.OnError, null, null);
 
+    public static Button DangerButton(string text, Palette p)
+        => BuildButton(text, null, p.Error, p.OnError, null, null);
+
     public static Button IconButton(string glyph, string tooltip, Action onClick, Color foreground, Color background)
+    {
+        var button = IconButton(glyph, tooltip, foreground, background);
+        button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    public static Button IconButton(string glyph, string tooltip, Color foreground, Color background)
     {
         var button = new Button
         {
@@ -152,57 +194,18 @@ public static class Ui
         };
         ToolTip.SetTip(button, tooltip);
         AttachHover(button);
-        button.Click += (_, _) => onClick();
         return button;
     }
 
     public static Border Badge(string text, Color background, Color foreground)
         => Box(Label(text, Type.LabelSm, foreground), background, null, Metrics.RadiusXs, new Thickness(6, 2));
 
-    public static Control Banner(bool isError, string message, string? actionText, Action? onAction, Palette p)
-    {
-        var accent = isError ? p.Error : p.Warning;
-        var background = isError ? p.ErrorContainer : p.WarningContainer;
-        var foreground = isError ? p.OnErrorContainer : p.OnWarningContainer;
-        var grid = new Grid
-        {
-            ColumnDefinitions = Columns(Metrics.Auto, Metrics.Star, Metrics.Auto),
-            ColumnSpacing = 8,
-        };
-        grid.Put(Icon(isError ? Icons.Error : Icons.Warning, 18, accent), 0, 0);
-        grid.Put(Label(message, Type.BodySm, foreground, wrap: true), 1, 0);
-        if (actionText is not null && onAction is not null)
-        {
-            var action = Link(actionText, onAction, foreground, Type.LabelSm, underline: true);
-            action.HorizontalAlignment = HorizontalAlignment.Right;
-            grid.Put(action, 2, 0);
-        }
-
-        return Box(grid, background, accent, 0, new Thickness(12, 8));
-    }
-
-    public static Control StatCell(string label, string value, Palette p, bool secondary = false)
+    public static Control BoundStatCell(string label, string valuePath, Palette p, bool secondary = false)
     {
         var stack = new StackPanel { Spacing = 0 };
         stack.Children.Add(Label(label, Type.LabelSm, p.OnSurfaceVariant));
-        stack.Children.Add(Label(value, secondary ? Type.MonoMd : Type.MonoLg, secondary ? p.OnSurfaceVariant : p.OnSurface));
+        stack.Children.Add(BoundLabel(valuePath, secondary ? Type.MonoMd : Type.MonoLg, secondary ? p.OnSurfaceVariant : p.OnSurface));
         return stack;
-    }
-
-    public static Control ConfirmPanel(string message, string confirmText, Action onConfirm, Action onCancel, Palette p)
-    {
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Right,
-        };
-        buttons.Children.Add(SecondaryButton("Cancel", onCancel, p));
-        buttons.Children.Add(DangerButton(confirmText, onConfirm, p));
-        var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(Label(message, Type.BodySm, p.OnErrorContainer, wrap: true));
-        stack.Children.Add(buttons);
-        return Box(stack, p.ErrorContainer, p.Error, 0, new Thickness(12, 12));
     }
 
     public static Border PickerBox(Control content, Color background, Color stroke)
@@ -220,12 +223,10 @@ public static class Ui
         };
     }
 
-    public static ComboBox Picker(IReadOnlyList<string> items, int selectedIndex, double width, Palette p, Action<int> onSelected)
+    public static ComboBox Picker(Palette p, double width)
     {
-        var picker = new ComboBox
+        return new ComboBox
         {
-            ItemsSource = items.ToList(),
-            SelectedIndex = selectedIndex,
             Width = width,
             Height = 28,
             MinWidth = 0,
@@ -239,14 +240,6 @@ public static class Ui
             VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
         };
-        picker.SelectionChanged += (_, _) =>
-        {
-            if (picker.SelectedIndex >= 0)
-            {
-                onSelected(picker.SelectedIndex);
-            }
-        };
-        return picker;
     }
 
     public static Border SearchBox(TextBox entry, Palette p)
@@ -317,7 +310,7 @@ public static class Ui
         return view;
     }
 
-    private static Button BuildButton(string text, Action onClick, Color background, Color foreground, Color? stroke, string? glyph)
+    private static Button BuildButton(string text, Action? onClick, Color background, Color foreground, Color? stroke, string? glyph)
     {
         var content = new StackPanel
         {
@@ -359,7 +352,11 @@ public static class Ui
             Theme = ButtonTheme,
         };
         AttachHover(button);
-        button.Click += (_, _) => onClick();
+        if (onClick is not null)
+        {
+            button.Click += (_, _) => onClick();
+        }
+
         return button;
     }
 

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using SpanBlame.Viewer.Core;
+using SpanBlame.Viewer.ViewModels;
 
 namespace SpanBlame.Viewer;
 
@@ -18,11 +19,10 @@ public sealed class TimelineView : Control
     private const float _barHeight = 16;
     private const float _canvasLeft = (float)Metrics.TimelineGutterWidth;
 
-    private readonly RunAnalysis _analysis;
-    private readonly RunExplorerState _state;
-    private readonly Palette _palette;
-    private readonly ViewerSettings _settings;
+    private readonly Palette _palette = Palette.Current;
 
+    private RunExplorerViewModel? _vm;
+    private bool _subscribed;
     private double _scrollY;
     private DragMode _dragMode;
     private Point _dragStart;
@@ -41,74 +41,37 @@ public sealed class TimelineView : Control
         Scroll,
     }
 
-    public TimelineView(RunAnalysis analysis, RunExplorerState state, Palette palette, ViewerSettings settings)
+    public TimelineView()
     {
-        _analysis = analysis;
-        _state = state;
-        _palette = palette;
-        _settings = settings;
         ClipToBounds = true;
     }
 
-    public event Action<long?>? SelectionChanged;
-
-    public event Action<TimeRange?>? BrushChanged;
-
-    public event Action? ViewportChanged;
-
-    public void Refresh() => InvalidateVisual();
-
-    public void ZoomIn() => Zoom(1.25);
-
-    public void ZoomOut() => Zoom(0.8);
-
-    public void Fit()
+    protected override void OnDataContextChanged(EventArgs e)
     {
-        _state.Viewport.Fit();
-        ViewportChanged?.Invoke();
-        InvalidateVisual();
+        base.OnDataContextChanged(e);
+        Detach();
+        _vm = DataContext as RunExplorerViewModel;
+        Attach();
     }
 
-    /// <summary>Scrolls the rows so the span at <paramref name="spanId"/> is inside the visible area.</summary>
-    public void EnsureVisible(long spanId)
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        var rows = _state.View.Rows;
-        var rowHeight = _settings.RowHeight;
-        var rowsHeight = Bounds.Height - Metrics.TimelineRulerHeight;
-        if (rowsHeight <= 0)
-        {
-            return;
-        }
+        base.OnAttachedToVisualTree(e);
+        Attach();
+    }
 
-        for (var i = 0; i < rows.Count; i++)
-        {
-            if (rows[i].Span.Id != spanId)
-            {
-                continue;
-            }
-
-            var top = i * rowHeight;
-            var bottom = top + rowHeight;
-            if (top < _scrollY)
-            {
-                _scrollY = top;
-            }
-            else if (bottom > _scrollY + rowsHeight)
-            {
-                _scrollY = bottom - rowsHeight;
-            }
-
-            _scrollY = Math.Clamp(_scrollY, 0, MaxScroll());
-            InvalidateVisual();
-            return;
-        }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Detach();
     }
 
     public override void Render(DrawingContext context)
     {
+        var vm = _vm;
         var width = (float)Bounds.Width;
         var height = (float)Bounds.Height;
-        if (width <= 0 || height <= 0)
+        if (vm is null || width <= 0 || height <= 0)
         {
             return;
         }
@@ -119,11 +82,11 @@ public sealed class TimelineView : Control
         var canvasRight = Math.Max(canvasLeft + 1, width - _scrollbarWidth);
         var canvasWidth = canvasRight - canvasLeft;
         var rulerHeight = (float)Metrics.TimelineRulerHeight;
-        var rows = _state.View.Rows;
-        var rowHeight = (float)_settings.RowHeight;
+        var rows = vm.View.Rows;
+        var rowHeight = (float)vm.Settings.RowHeight;
         var rowsHeight = height - rulerHeight;
 
-        DrawRuler(context, width, canvasLeft, canvasWidth, rulerHeight);
+        DrawRuler(context, vm, width, canvasLeft, canvasWidth, rulerHeight);
 
         if (rows.Count == 0)
         {
@@ -142,15 +105,15 @@ public sealed class TimelineView : Control
             for (var i = first; i <= last; i++)
             {
                 var y = rulerHeight + (i * rowHeight) - (float)_scrollY;
-                DrawRow(context, rows[i], y, rowHeight, width, canvasLeft, canvasRight, canvasWidth);
+                DrawRow(context, vm, rows[i], y, rowHeight, width, canvasLeft, canvasRight, canvasWidth);
             }
         }
 
-        var brush = _pendingBrush ?? _state.Range;
+        var brush = _pendingBrush ?? vm.Range;
         if (brush is { } range)
         {
-            var x1 = canvasLeft + ((float)_state.Viewport.FractionAt(range.Start) * canvasWidth);
-            var x2 = canvasLeft + ((float)_state.Viewport.FractionAt(range.End) * canvasWidth);
+            var x1 = canvasLeft + ((float)vm.Viewport.FractionAt(range.Start) * canvasWidth);
+            var x2 = canvasLeft + ((float)vm.Viewport.FractionAt(range.End) * canvasWidth);
             var left = Math.Clamp(Math.Min(x1, x2), canvasLeft, canvasRight);
             var right = Math.Clamp(Math.Max(x1, x2), canvasLeft, canvasRight);
             if (right > left)
@@ -168,6 +131,12 @@ public sealed class TimelineView : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        var vm = _vm;
+        if (vm is null)
+        {
+            return;
+        }
+
         var point = e.GetPosition(this);
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
@@ -269,9 +238,9 @@ public sealed class TimelineView : Control
         {
             var range = _pendingBrush;
             _pendingBrush = null;
-            if (range is { } r && r.End > r.Start)
+            if (range is { } r && r.End > r.Start && _vm is not null)
             {
-                BrushChanged?.Invoke(r);
+                _vm.Range = r;
             }
 
             InvalidateVisual();
@@ -281,36 +250,95 @@ public sealed class TimelineView : Control
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
+        var vm = _vm;
         var delta = e.Delta.Y;
-        if (delta == 0)
+        if (vm is null || delta == 0)
         {
             return;
         }
 
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
-            ScrollBy(-Math.Sign(delta) * 3 * _settings.RowHeight);
+            ScrollBy(-Math.Sign(delta) * 3 * vm.Settings.RowHeight);
         }
         else
         {
             var point = e.GetPosition(this);
             var fraction = Math.Clamp((point.X - _canvasLeft) / CanvasWidth, 0, 1);
-            _state.Viewport.ZoomAt(delta > 0 ? 1.25 : 0.8, fraction);
-            ViewportChanged?.Invoke();
-            InvalidateVisual();
+            vm.ZoomAt(delta > 0 ? 1.25 : 0.8, fraction);
         }
 
         e.Handled = true;
     }
 
-    private void Zoom(double factor)
+    private void Attach()
     {
-        _state.Viewport.ZoomAt(factor, 0.5);
-        ViewportChanged?.Invoke();
+        if (_vm is null || _subscribed)
+        {
+            return;
+        }
+
+        _subscribed = true;
+        _vm.VisualInvalidated += OnVisualInvalidated;
+        _vm.RevealSpanRequested += EnsureVisible;
         InvalidateVisual();
     }
 
-    private void DrawRuler(DrawingContext context, float width, float canvasLeft, float canvasWidth, float rulerHeight)
+    private void Detach()
+    {
+        if (_vm is null || !_subscribed)
+        {
+            return;
+        }
+
+        _subscribed = false;
+        _vm.VisualInvalidated -= OnVisualInvalidated;
+        _vm.RevealSpanRequested -= EnsureVisible;
+    }
+
+    private void OnVisualInvalidated() => InvalidateVisual();
+
+    /// <summary>Scrolls the rows so the span at <paramref name="spanId"/> is inside the visible area.</summary>
+    private void EnsureVisible(long spanId)
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+
+        var rows = _vm.View.Rows;
+        var rowHeight = _vm.Settings.RowHeight;
+        var rowsHeight = Bounds.Height - Metrics.TimelineRulerHeight;
+        if (rowsHeight <= 0)
+        {
+            return;
+        }
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Span.Id != spanId)
+            {
+                continue;
+            }
+
+            var top = i * rowHeight;
+            var bottom = top + rowHeight;
+            if (top < _scrollY)
+            {
+                _scrollY = top;
+            }
+            else if (bottom > _scrollY + rowsHeight)
+            {
+                _scrollY = bottom - rowsHeight;
+            }
+
+            _scrollY = Math.Clamp(_scrollY, 0, MaxScroll());
+            InvalidateVisual();
+            return;
+        }
+    }
+
+    private void DrawRuler(DrawingContext context, RunExplorerViewModel vm, float width, float canvasLeft, float canvasWidth, float rulerHeight)
     {
         context.FillRectangle(Ui.Brush(_palette.SurfaceContainerLow), new Rect(0, 0, width, rulerHeight));
         var pen = new Pen(Ui.Brush(_palette.OutlineVariant), 1);
@@ -319,12 +347,12 @@ public sealed class TimelineView : Control
 
         DrawText(context, "Source · Span", Fonts.Sans, FontWeight.Normal, 11, _palette.OnSurfaceVariant, 12, 0, canvasLeft - 16, rulerHeight, TextAlignment.Left);
 
-        var ticks = _state.Viewport.GetRulerTicks(3);
+        var ticks = vm.Viewport.GetRulerTicks(3);
         for (var i = 0; i < ticks.Count; i++)
         {
             var tick = ticks[i];
             var x = canvasLeft + ((float)tick.Fraction * canvasWidth);
-            var label = ValueFormatter.FormatRelative(tick.Time, _settings.Duration);
+            var label = ValueFormatter.FormatRelative(tick.Time, vm.Settings.Duration);
             if (i == 0)
             {
                 DrawText(context, label, Fonts.Mono, FontWeight.Normal, 11, _palette.OnSurfaceVariant, x + 6, 0, 120, rulerHeight, TextAlignment.Left);
@@ -340,10 +368,10 @@ public sealed class TimelineView : Control
         }
     }
 
-    private void DrawRow(DrawingContext context, TimelineRow row, float y, float rowHeight, float width, float canvasLeft, float canvasRight, float canvasWidth)
+    private void DrawRow(DrawingContext context, RunExplorerViewModel vm, TimelineRow row, float y, float rowHeight, float width, float canvasLeft, float canvasRight, float canvasWidth)
     {
         var span = row.Span;
-        var isSelected = _state.SelectedSpanId == span.Id;
+        var isSelected = vm.SelectedSpanId == span.Id;
         var isOpen = row.IsOpen;
 
         context.FillRectangle(Ui.Brush(isSelected ? _palette.SurfaceContainerLow : _palette.SurfaceContainerLowest), new Rect(0, y, width, rowHeight));
@@ -363,7 +391,7 @@ public sealed class TimelineView : Control
             DrawText(context, span.Name, Fonts.Sans, FontWeight.Normal, 12, isSelected ? _palette.Primary : _palette.OnSurface, nameX, y, nameWidth, rowHeight, TextAlignment.Left);
         }
 
-        var bar = _state.Viewport.GetBar(_analysis.RelativeStart(span), _analysis.RelativeEnd(span));
+        var bar = vm.Viewport.GetBar(vm.Analysis.RelativeStart(span), vm.Analysis.RelativeEnd(span));
         if (bar is null)
         {
             return;
@@ -420,7 +448,7 @@ public sealed class TimelineView : Control
                 }
                 else
                 {
-                    var duration = ValueFormatter.FormatDuration(span.Duration, _settings.Duration);
+                    var duration = ValueFormatter.FormatDuration(span.Duration, vm.Settings.Duration);
                     var durationWidth = MeasureText(duration, Fonts.Mono, FontWeight.Normal, 11);
                     if (barWidth > durationWidth + 24)
                     {
@@ -495,21 +523,32 @@ public sealed class TimelineView : Control
 
     private double MaxScroll()
     {
+        if (_vm is null)
+        {
+            return 0;
+        }
+
         var rowsHeight = Bounds.Height - Metrics.TimelineRulerHeight;
         if (rowsHeight <= 0)
         {
             return 0;
         }
 
-        return Math.Max(0, (_state.View.Rows.Count * _settings.RowHeight) - rowsHeight);
+        return Math.Max(0, (_vm.View.Rows.Count * _vm.Settings.RowHeight) - rowsHeight);
     }
 
     private float CanvasWidth => Math.Max(1f, (float)(Bounds.Width - Metrics.TimelineGutterWidth - _scrollbarWidth));
 
     private TimeSpan TimeAtX(float x)
     {
+        var vm = _vm;
+        if (vm is null)
+        {
+            return TimeSpan.Zero;
+        }
+
         var fraction = Math.Clamp((x - _canvasLeft) / CanvasWidth, 0, 1);
-        return _state.Viewport.TimeAtFraction(fraction);
+        return vm.Viewport.TimeAtFraction(fraction);
     }
 
     private TimeRange MakeBrush(TimeSpan current)
@@ -517,26 +556,35 @@ public sealed class TimelineView : Control
 
     private void PanTo(float x)
     {
+        if (_vm is null)
+        {
+            return;
+        }
+
         var delta = (x - _dragLastX) / CanvasWidth;
-        _state.Viewport.PanByFraction(-delta);
+        _vm.PanByFraction(-delta);
         _dragLastX = x;
-        ViewportChanged?.Invoke();
-        InvalidateVisual();
     }
 
     private void SelectAt(Point point)
     {
+        var vm = _vm;
+        if (vm is null)
+        {
+            return;
+        }
+
         var rulerHeight = Metrics.TimelineRulerHeight;
         if (point.Y < rulerHeight)
         {
             return;
         }
 
-        var rows = _state.View.Rows;
-        var index = (int)Math.Floor((_scrollY + point.Y - rulerHeight) / _settings.RowHeight);
+        var rows = vm.View.Rows;
+        var index = (int)Math.Floor((_scrollY + point.Y - rulerHeight) / vm.Settings.RowHeight);
         if (index >= 0 && index < rows.Count)
         {
-            SelectionChanged?.Invoke(rows[index].Span.Id);
+            vm.SelectFromTimeline(rows[index].Span.Id);
         }
     }
 
@@ -554,6 +602,11 @@ public sealed class TimelineView : Control
 
     private void SetScrollFromThumb(float y)
     {
+        if (_vm is null)
+        {
+            return;
+        }
+
         var maxScroll = MaxScroll();
         if (maxScroll <= 0)
         {
@@ -561,7 +614,7 @@ public sealed class TimelineView : Control
         }
 
         var rowsHeight = Bounds.Height - Metrics.TimelineRulerHeight;
-        var totalHeight = _state.View.Rows.Count * _settings.RowHeight;
+        var totalHeight = _vm.View.Rows.Count * _vm.Settings.RowHeight;
         if (totalHeight <= rowsHeight)
         {
             return;

@@ -24,6 +24,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/SpanBlame.Viewer.Core/SpanBlame.Viewer.Core.csproj" />
+    <Project Path="src/SpanBlame.Viewer.ViewModels/SpanBlame.Viewer.ViewModels.csproj" />
     <Project Path="src/SpanBlame.Viewer/SpanBlame.Viewer.csproj" />
     <Project Path="src/SpanBlame/SpanBlame.csproj" />
   </Folder>
