@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFrameworks />
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>SpanBlame.Viewer</RootNamespace>
+    <AssemblyName>SpanBlame.Viewer</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <ApplicationTitle>SpanBlame.Viewer</ApplicationTitle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Resources/Fonts/*.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SpanBlame\SpanBlame.csproj" />
+    <ProjectReference Include="..\SpanBlame.Viewer.Core\SpanBlame.Viewer.Core.csproj" />
+  </ItemGroup>
+</Project>

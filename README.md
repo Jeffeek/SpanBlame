@@ -135,9 +135,30 @@ The session measures the time spent inside SpanBlame's own callbacks (`SelfOverh
 ```
 dotnet run -c Release -f net11.0 --project examples/SpanBlame.Examples
 dotnet test -c Release --project tests/SpanBlame.Tests
+dotnet test -c Release --project tests/SpanBlame.Viewer.Tests
 ```
 
 The example captures two runs of a small async workload, queries the snapshot, serializes it, and diffs the runs.
+
+## SpanBlame.Viewer
+
+`SpanBlame.Viewer` is a local, offline, read-only cross-platform desktop companion (Avalonia; Windows, Linux, macOS) for inspecting saved snapshots and comparing runs. It reads SpanBlame JSON files directly from disk; it never attaches to processes or opens network sockets.
+
+- **Start**: drag-and-drop or file pickers (one file to explore, two to compare), recent snapshots with missing-file detection, and shortcut hints.
+- **Run Explorer**: virtualized timeline (zoom, drag to pan, Shift+drag time range, wheel zoom), search/kind filters, subtree scope, Rollups and Top Consumers tables, span inspector with copy-to-clipboard and parent jump, and warnings for open spans and missing-parent/cycle hierarchies.
+- **Compare**: baseline/current pickers, swap, identity key selector (`NamePath`, `NamePath | Source`, `Source`, `TraceId`, `TraceId | NamePath`), sortable diff table with regression/improvement deltas, side-by-side diff inspector, and "Filter Explorer to spans" navigation.
+- **Settings**: theme (System/Light/Dark), compact/comfortable row height, decimal/binary byte units, auto/always-milliseconds durations, and recent history size, stored in the platform app-data folder under `SpanBlame.Viewer/prefs.json` (for example `%AppData%\SpanBlame.Viewer\prefs.json` on Windows).
+- **Shortcuts**: Ctrl+O, Ctrl+Shift+O, Ctrl+F, Ctrl+I, Ctrl+W, Ctrl+Tab, Ctrl+1..9, Ctrl+,; Esc clears the active filter, +/−/0 zoom and fit the timeline, ↑/↓ select diff entries.
+
+The app targets `net11.0` and uses Avalonia, so it builds and runs on Windows, Linux, and macOS as part of `SpanBlame.slnx`:
+
+```
+dotnet run -c Release --project src/SpanBlame.Viewer
+```
+
+`SpanBlame.Viewer.Core` holds the testable formatting, settings, snapshot analysis, timeline viewport, diff presentation, and loader logic.
+
+Sample snapshots for trying the viewer live in `samples/snapshots/`: `orders-baseline.json` and `orders-regressed.json` (a comparable pair), `edge-cases.json` (open span, missing parent, parent cycle), and `empty.json`.
 
 ## How it works
 

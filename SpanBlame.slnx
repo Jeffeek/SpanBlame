@@ -23,6 +23,8 @@
     <File Path=".github/workflows/scorecard.yml" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/SpanBlame.Viewer.Core/SpanBlame.Viewer.Core.csproj" />
+    <Project Path="src/SpanBlame.Viewer/SpanBlame.Viewer.csproj" />
     <Project Path="src/SpanBlame/SpanBlame.csproj" />
   </Folder>
   <Folder Name="/examples/">
@@ -30,5 +32,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SpanBlame.Tests/SpanBlame.Tests.csproj" />
+    <Project Path="tests/SpanBlame.Viewer.Tests/SpanBlame.Viewer.Tests.csproj" />
   </Folder>
 </Solution>

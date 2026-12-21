@@ -1,0 +1,578 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using SpanBlame.Viewer.Core;
+
+namespace SpanBlame.Viewer;
+
+/// <summary>
+/// Custom-drawn span timeline: ruler, hierarchical rows, span bars, and scrollbar. Only the visible
+/// rows are drawn, so large snapshots stay responsive. Interactions: click selects, drag pans time,
+/// Shift+drag brushes a time range, wheel zooms at the cursor (Shift+wheel scrolls rows).
+/// </summary>
+public sealed class TimelineView : Control
+{
+    private const float _scrollbarWidth = 10;
+    private const float _barHeight = 16;
+    private const float _canvasLeft = (float)Metrics.TimelineGutterWidth;
+
+    private readonly RunAnalysis _analysis;
+    private readonly RunExplorerState _state;
+    private readonly Palette _palette;
+    private readonly ViewerSettings _settings;
+
+    private double _scrollY;
+    private DragMode _dragMode;
+    private Point _dragStart;
+    private float _dragLastX;
+    private float _dragLastY;
+    private TimeSpan _brushAnchor;
+    private TimeRange? _pendingBrush;
+
+    private enum DragMode
+    {
+        None,
+        ClickOrPan,
+        Pan,
+        Brush,
+        Scrollbar,
+        Scroll,
+    }
+
+    public TimelineView(RunAnalysis analysis, RunExplorerState state, Palette palette, ViewerSettings settings)
+    {
+        _analysis = analysis;
+        _state = state;
+        _palette = palette;
+        _settings = settings;
+        ClipToBounds = true;
+    }
+
+    public event Action<long?>? SelectionChanged;
+
+    public event Action<TimeRange?>? BrushChanged;
+
+    public event Action? ViewportChanged;
+
+    public void Refresh() => InvalidateVisual();
+
+    public void ZoomIn() => Zoom(1.25);
+
+    public void ZoomOut() => Zoom(0.8);
+
+    public void Fit()
+    {
+        _state.Viewport.Fit();
+        ViewportChanged?.Invoke();
+        InvalidateVisual();
+    }
+
+    /// <summary>Scrolls the rows so the span at <paramref name="spanId"/> is inside the visible area.</summary>
+    public void EnsureVisible(long spanId)
+    {
+        var rows = _state.View.Rows;
+        var rowHeight = _settings.RowHeight;
+        var rowsHeight = Bounds.Height - Metrics.TimelineRulerHeight;
+        if (rowsHeight <= 0)
+        {
+            return;
+        }
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Span.Id != spanId)
+            {
+                continue;
+            }
+
+            var top = i * rowHeight;
+            var bottom = top + rowHeight;
+            if (top < _scrollY)
+            {
+                _scrollY = top;
+            }
+            else if (bottom > _scrollY + rowsHeight)
+            {
+                _scrollY = bottom - rowsHeight;
+            }
+
+            _scrollY = Math.Clamp(_scrollY, 0, MaxScroll());
+            InvalidateVisual();
+            return;
+        }
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        var width = (float)Bounds.Width;
+        var height = (float)Bounds.Height;
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        context.FillRectangle(Ui.Brush(_palette.SurfaceContainerLowest), new Rect(0, 0, width, height));
+
+        var canvasLeft = _canvasLeft;
+        var canvasRight = Math.Max(canvasLeft + 1, width - _scrollbarWidth);
+        var canvasWidth = canvasRight - canvasLeft;
+        var rulerHeight = (float)Metrics.TimelineRulerHeight;
+        var rows = _state.View.Rows;
+        var rowHeight = (float)_settings.RowHeight;
+        var rowsHeight = height - rulerHeight;
+
+        DrawRuler(context, width, canvasLeft, canvasWidth, rulerHeight);
+
+        if (rows.Count == 0)
+        {
+            DrawText(context, "No spans match the current filter.", Fonts.Sans, FontWeight.Normal, 12, _palette.OnSurfaceVariant, canvasLeft, rulerHeight, canvasWidth, rowsHeight, TextAlignment.Center);
+            return;
+        }
+
+        var totalHeight = rows.Count * rowHeight;
+        var maxScroll = Math.Max(0, totalHeight - rowsHeight);
+        _scrollY = Math.Clamp(_scrollY, 0, maxScroll);
+
+        using (context.PushClip(new Rect(0, rulerHeight, width, rowsHeight)))
+        {
+            var first = Math.Max(0, (int)Math.Floor(_scrollY / rowHeight));
+            var last = Math.Min(rows.Count - 1, (int)Math.Floor((_scrollY + rowsHeight) / rowHeight));
+            for (var i = first; i <= last; i++)
+            {
+                var y = rulerHeight + (i * rowHeight) - (float)_scrollY;
+                DrawRow(context, rows[i], y, rowHeight, width, canvasLeft, canvasRight, canvasWidth);
+            }
+        }
+
+        var brush = _pendingBrush ?? _state.Range;
+        if (brush is { } range)
+        {
+            var x1 = canvasLeft + ((float)_state.Viewport.FractionAt(range.Start) * canvasWidth);
+            var x2 = canvasLeft + ((float)_state.Viewport.FractionAt(range.End) * canvasWidth);
+            var left = Math.Clamp(Math.Min(x1, x2), canvasLeft, canvasRight);
+            var right = Math.Clamp(Math.Max(x1, x2), canvasLeft, canvasRight);
+            if (right > left)
+            {
+                context.FillRectangle(new SolidColorBrush(_palette.Primary, 0.14), new Rect(left, rulerHeight, right - left, rowsHeight));
+                var pen = new Pen(Ui.Brush(_palette.Primary), 1);
+                context.DrawLine(pen, new Point(left, rulerHeight), new Point(left, height));
+                context.DrawLine(pen, new Point(right, rulerHeight), new Point(right, height));
+            }
+        }
+
+        DrawScrollbar(context, width, rulerHeight, totalHeight, rowsHeight, maxScroll);
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        var point = e.GetPosition(this);
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        e.Pointer.Capture(this);
+        _dragStart = point;
+        _dragLastX = (float)point.X;
+        _dragLastY = (float)point.Y;
+        _pendingBrush = null;
+
+        if (MaxScroll() > 0 && point.X >= Bounds.Width - _scrollbarWidth)
+        {
+            _dragMode = DragMode.Scrollbar;
+            SetScrollFromThumb((float)point.Y);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            _dragMode = DragMode.Brush;
+            _brushAnchor = TimeAtX((float)point.X);
+            _pendingBrush = new TimeRange(_brushAnchor, _brushAnchor);
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
+
+        _dragMode = DragMode.ClickOrPan;
+        e.Handled = true;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_dragMode == DragMode.None)
+        {
+            return;
+        }
+
+        var point = e.GetPosition(this);
+        var dx = point.X - _dragStart.X;
+        var dy = point.Y - _dragStart.Y;
+
+        switch (_dragMode)
+        {
+            case DragMode.Scrollbar:
+                SetScrollFromThumb((float)point.Y);
+                break;
+
+            case DragMode.Brush:
+                _pendingBrush = MakeBrush(TimeAtX((float)point.X));
+                InvalidateVisual();
+                break;
+
+            case DragMode.ClickOrPan:
+                if (Math.Abs(dx) > 4 && Math.Abs(dx) >= Math.Abs(dy))
+                {
+                    _dragMode = DragMode.Pan;
+                    PanTo((float)point.X);
+                }
+                else if (Math.Abs(dy) > 8 && Math.Abs(dy) > Math.Abs(dx))
+                {
+                    _dragMode = DragMode.Scroll;
+                    ScrollBy(_dragLastY - (float)point.Y);
+                    _dragLastY = (float)point.Y;
+                }
+
+                break;
+
+            case DragMode.Pan:
+                PanTo((float)point.X);
+                break;
+
+            case DragMode.Scroll:
+                ScrollBy(_dragLastY - (float)point.Y);
+                _dragLastY = (float)point.Y;
+                break;
+        }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        e.Pointer.Capture(null);
+        var mode = _dragMode;
+        _dragMode = DragMode.None;
+        var point = e.GetPosition(this);
+
+        if (mode == DragMode.ClickOrPan
+            && Math.Abs(point.X - _dragStart.X) <= 4
+            && Math.Abs(point.Y - _dragStart.Y) <= 4)
+        {
+            SelectAt(point);
+        }
+        else if (mode == DragMode.Brush)
+        {
+            var range = _pendingBrush;
+            _pendingBrush = null;
+            if (range is { } r && r.End > r.Start)
+            {
+                BrushChanged?.Invoke(r);
+            }
+
+            InvalidateVisual();
+        }
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        var delta = e.Delta.Y;
+        if (delta == 0)
+        {
+            return;
+        }
+
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            ScrollBy(-Math.Sign(delta) * 3 * _settings.RowHeight);
+        }
+        else
+        {
+            var point = e.GetPosition(this);
+            var fraction = Math.Clamp((point.X - _canvasLeft) / CanvasWidth, 0, 1);
+            _state.Viewport.ZoomAt(delta > 0 ? 1.25 : 0.8, fraction);
+            ViewportChanged?.Invoke();
+            InvalidateVisual();
+        }
+
+        e.Handled = true;
+    }
+
+    private void Zoom(double factor)
+    {
+        _state.Viewport.ZoomAt(factor, 0.5);
+        ViewportChanged?.Invoke();
+        InvalidateVisual();
+    }
+
+    private void DrawRuler(DrawingContext context, float width, float canvasLeft, float canvasWidth, float rulerHeight)
+    {
+        context.FillRectangle(Ui.Brush(_palette.SurfaceContainerLow), new Rect(0, 0, width, rulerHeight));
+        var pen = new Pen(Ui.Brush(_palette.OutlineVariant), 1);
+        context.DrawLine(pen, new Point(0, rulerHeight - 0.5f), new Point(width, rulerHeight - 0.5f));
+        context.DrawLine(pen, new Point(canvasLeft, 0), new Point(canvasLeft, rulerHeight));
+
+        DrawText(context, "Source · Span", Fonts.Sans, FontWeight.Normal, 11, _palette.OnSurfaceVariant, 12, 0, canvasLeft - 16, rulerHeight, TextAlignment.Left);
+
+        var ticks = _state.Viewport.GetRulerTicks(3);
+        for (var i = 0; i < ticks.Count; i++)
+        {
+            var tick = ticks[i];
+            var x = canvasLeft + ((float)tick.Fraction * canvasWidth);
+            var label = ValueFormatter.FormatRelative(tick.Time, _settings.Duration);
+            if (i == 0)
+            {
+                DrawText(context, label, Fonts.Mono, FontWeight.Normal, 11, _palette.OnSurfaceVariant, x + 6, 0, 120, rulerHeight, TextAlignment.Left);
+            }
+            else if (i == ticks.Count - 1)
+            {
+                DrawText(context, label, Fonts.Mono, FontWeight.Normal, 11, _palette.OnSurfaceVariant, x - 126, 0, 120, rulerHeight, TextAlignment.Right);
+            }
+            else
+            {
+                DrawText(context, label, Fonts.Mono, FontWeight.Normal, 11, _palette.OnSurfaceVariant, x + 4, 0, 120, rulerHeight, TextAlignment.Left);
+            }
+        }
+    }
+
+    private void DrawRow(DrawingContext context, TimelineRow row, float y, float rowHeight, float width, float canvasLeft, float canvasRight, float canvasWidth)
+    {
+        var span = row.Span;
+        var isSelected = _state.SelectedSpanId == span.Id;
+        var isOpen = row.IsOpen;
+
+        context.FillRectangle(Ui.Brush(isSelected ? _palette.SurfaceContainerLow : _palette.SurfaceContainerLowest), new Rect(0, y, width, rowHeight));
+        var hairline = new Pen(Ui.Brush(_palette.OutlineVariant), 1);
+        context.DrawLine(hairline, new Point(0, y + rowHeight - 0.5f), new Point(width, y + rowHeight - 0.5f));
+        context.DrawLine(hairline, new Point(canvasLeft, y), new Point(canvasLeft, y + rowHeight));
+
+        var indent = 12 + (row.Depth * 12);
+        var gutterWidth = canvasLeft - indent - 8;
+        var sourceWidth = Math.Min(MeasureText(span.Source, Fonts.Mono, FontWeight.Normal, 11), gutterWidth);
+        DrawText(context, span.Source, Fonts.Mono, FontWeight.Normal, 11, isOpen ? _palette.Warning : _palette.OnSurfaceVariant, indent, y, gutterWidth, rowHeight, TextAlignment.Left);
+
+        var nameX = indent + sourceWidth + 8;
+        var nameWidth = canvasLeft - nameX - 8;
+        if (nameWidth > 12)
+        {
+            DrawText(context, span.Name, Fonts.Sans, FontWeight.Normal, 12, isSelected ? _palette.Primary : _palette.OnSurface, nameX, y, nameWidth, rowHeight, TextAlignment.Left);
+        }
+
+        var bar = _state.Viewport.GetBar(_analysis.RelativeStart(span), _analysis.RelativeEnd(span));
+        if (bar is null)
+        {
+            return;
+        }
+
+        var barX = canvasLeft + ((float)bar.Value.Left * canvasWidth);
+        var barWidth = Math.Max(2f, (float)bar.Value.Width * canvasWidth);
+        if (barX + barWidth > canvasRight)
+        {
+            barWidth = Math.Max(2f, canvasRight - barX);
+        }
+
+        var barY = y + ((rowHeight - _barHeight) / 2f);
+        Color fill;
+        Color stroke;
+        Color textColor;
+        float strokeSize;
+        if (isSelected)
+        {
+            fill = _palette.PrimaryContainer;
+            stroke = _palette.Primary;
+            textColor = _palette.OnPrimaryContainer;
+            strokeSize = 2;
+        }
+        else if (isOpen)
+        {
+            fill = _palette.WarningContainer;
+            stroke = _palette.Warning;
+            textColor = _palette.OnWarningContainer;
+            strokeSize = 1;
+        }
+        else
+        {
+            fill = _palette.SurfaceContainerHigh;
+            stroke = _palette.Outline;
+            textColor = _palette.OnSurface;
+            strokeSize = 1;
+        }
+
+        var barRect = new Rect(barX, barY, barWidth, _barHeight);
+        context.FillRectangle(Ui.Brush(fill), barRect);
+        var barPen = isOpen
+            ? new Pen(Ui.Brush(stroke), strokeSize, new DashStyle(new double[] { 3, 2 }, 0))
+            : new Pen(Ui.Brush(stroke), strokeSize);
+        context.DrawRectangle(barPen, barRect, 0);
+
+        if (barWidth >= 26)
+        {
+            using (context.PushClip(new Rect(barX + 4, barY, barWidth - 8, _barHeight)))
+            {
+                if (isOpen)
+                {
+                    DrawText(context, "open", Fonts.Mono, FontWeight.Normal, 11, textColor, barX + 6, barY, barWidth - 12, _barHeight, TextAlignment.Left);
+                }
+                else
+                {
+                    var duration = ValueFormatter.FormatDuration(span.Duration, _settings.Duration);
+                    var durationWidth = MeasureText(duration, Fonts.Mono, FontWeight.Normal, 11);
+                    if (barWidth > durationWidth + 24)
+                    {
+                        DrawText(context, duration, Fonts.Mono, FontWeight.Normal, 11, textColor, barX, barY, barWidth - 6, _barHeight, TextAlignment.Right);
+                    }
+
+                    if (barWidth > durationWidth + 44)
+                    {
+                        DrawText(context, span.Name, Fonts.Mono, FontWeight.Normal, 11, textColor, barX + 6, barY, barWidth - durationWidth - 14, _barHeight, TextAlignment.Left);
+                    }
+                }
+            }
+        }
+    }
+
+    private void DrawScrollbar(DrawingContext context, float width, float rulerHeight, float totalHeight, float rowsHeight, float maxScroll)
+    {
+        if (maxScroll <= 0)
+        {
+            return;
+        }
+
+        var trackX = width - _scrollbarWidth + 2;
+        var trackWidth = _scrollbarWidth - 4;
+        var trackY = rulerHeight + 2;
+        var trackHeight = rowsHeight - 4;
+        context.FillRectangle(Ui.Brush(_palette.SurfaceContainer), new Rect(trackX, trackY, trackWidth, trackHeight));
+        var thumbHeight = Math.Max(24f, trackHeight * (rowsHeight / totalHeight));
+        var thumbY = trackY + ((trackHeight - thumbHeight) * (float)(_scrollY / maxScroll));
+        context.FillRectangle(Ui.Brush(_palette.SurfaceContainerHighest), new Rect(trackX, thumbY, trackWidth, thumbHeight));
+    }
+
+    private static void DrawText(DrawingContext context, string text, FontFamily family, FontWeight weight, double size, Color color, double x, double y, double width, double height, TextAlignment alignment)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        var formatted = new FormattedText(
+            text,
+            CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            new Typeface(family, FontStyle.Normal, weight),
+            size,
+            Ui.Brush(color))
+        {
+            MaxTextWidth = width,
+            MaxLineCount = 1,
+            Trimming = TextTrimming.CharacterEllipsis,
+            TextAlignment = alignment,
+        };
+        context.DrawText(formatted, new Point(x, y + Math.Max(0, (height - formatted.Height) / 2)));
+    }
+
+    private static double MeasureText(string text, FontFamily family, FontWeight weight, double size)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return 0;
+        }
+
+        var formatted = new FormattedText(
+            text,
+            CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            new Typeface(family, FontStyle.Normal, weight),
+            size,
+            Brushes.Black);
+        return formatted.Width;
+    }
+
+    private double MaxScroll()
+    {
+        var rowsHeight = Bounds.Height - Metrics.TimelineRulerHeight;
+        if (rowsHeight <= 0)
+        {
+            return 0;
+        }
+
+        return Math.Max(0, (_state.View.Rows.Count * _settings.RowHeight) - rowsHeight);
+    }
+
+    private float CanvasWidth => Math.Max(1f, (float)(Bounds.Width - Metrics.TimelineGutterWidth - _scrollbarWidth));
+
+    private TimeSpan TimeAtX(float x)
+    {
+        var fraction = Math.Clamp((x - _canvasLeft) / CanvasWidth, 0, 1);
+        return _state.Viewport.TimeAtFraction(fraction);
+    }
+
+    private TimeRange MakeBrush(TimeSpan current)
+        => _brushAnchor <= current ? new TimeRange(_brushAnchor, current) : new TimeRange(current, _brushAnchor);
+
+    private void PanTo(float x)
+    {
+        var delta = (x - _dragLastX) / CanvasWidth;
+        _state.Viewport.PanByFraction(-delta);
+        _dragLastX = x;
+        ViewportChanged?.Invoke();
+        InvalidateVisual();
+    }
+
+    private void SelectAt(Point point)
+    {
+        var rulerHeight = Metrics.TimelineRulerHeight;
+        if (point.Y < rulerHeight)
+        {
+            return;
+        }
+
+        var rows = _state.View.Rows;
+        var index = (int)Math.Floor((_scrollY + point.Y - rulerHeight) / _settings.RowHeight);
+        if (index >= 0 && index < rows.Count)
+        {
+            SelectionChanged?.Invoke(rows[index].Span.Id);
+        }
+    }
+
+    private void ScrollBy(double delta)
+    {
+        var max = MaxScroll();
+        if (max <= 0)
+        {
+            return;
+        }
+
+        _scrollY = Math.Clamp(_scrollY + delta, 0, max);
+        InvalidateVisual();
+    }
+
+    private void SetScrollFromThumb(float y)
+    {
+        var maxScroll = MaxScroll();
+        if (maxScroll <= 0)
+        {
+            return;
+        }
+
+        var rowsHeight = Bounds.Height - Metrics.TimelineRulerHeight;
+        var totalHeight = _state.View.Rows.Count * _settings.RowHeight;
+        if (totalHeight <= rowsHeight)
+        {
+            return;
+        }
+
+        var trackY = Metrics.TimelineRulerHeight + 2;
+        var trackHeight = rowsHeight - 4;
+        var thumbHeight = Math.Max(24.0, trackHeight * (rowsHeight / totalHeight));
+        var usable = Math.Max(1, trackHeight - thumbHeight);
+        var ratio = Math.Clamp((y - trackY - (thumbHeight / 2)) / usable, 0, 1);
+        _scrollY = ratio * maxScroll;
+        InvalidateVisual();
+    }
+}

@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "stopwatchFrequency": 10000000,
+  "spans": [
+    {
+      "id": 1,
+      "parentId": 0,
+      "name": "GET /slow",
+      "source": "Orders.Api",
+      "kind": "Server",
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "spanId": "0000000000000001",
+      "startTimestamp": 0,
+      "endTimestamp": 0,
+      "durationTicks": 0,
+      "allocatedBytes": 0,
+      "cpuTimeTicks": 0
+    },
+    {
+      "id": 2,
+      "parentId": 1,
+      "name": "db.query",
+      "source": "Orders.Api",
+      "kind": "Client",
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "spanId": "0000000000000002",
+      "startTimestamp": 20000,
+      "endTimestamp": 500000,
+      "durationTicks": 480000,
+      "allocatedBytes": 131072,
+      "cpuTimeTicks": 120000
+    },
+    {
+      "id": 3,
+      "parentId": 2,
+      "name": "cache.get",
+      "source": "Orders.Api",
+      "kind": "Client",
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "spanId": "0000000000000003",
+      "startTimestamp": 40000,
+      "endTimestamp": 70000,
+      "durationTicks": 30000,
+      "allocatedBytes": 1024,
+      "cpuTimeTicks": 2000
+    },
+    {
+      "id": 4,
+      "parentId": 999,
+      "name": "orphan.work",
+      "source": "Legacy.Api",
+      "kind": "Internal",
+      "traceId": "a3ce929d0e0e47364bf92f3577b34da6",
+      "spanId": "0000000000000004",
+      "startTimestamp": 50000,
+      "endTimestamp": 250000,
+      "durationTicks": 200000,
+      "allocatedBytes": 4096,
+      "cpuTimeTicks": 20000
+    },
+    {
+      "id": 5,
+      "parentId": 6,
+      "name": "cycle.a",
+      "source": "Sync.Api",
+      "kind": "Internal",
+      "traceId": "0e0e47364bf92f3577b34da6a3ce929d",
+      "spanId": "0000000000000005",
+      "startTimestamp": 100000,
+      "endTimestamp": 350000,
+      "durationTicks": 250000,
+      "allocatedBytes": 2048,
+      "cpuTimeTicks": 10000
+    },
+    {
+      "id": 6,
+      "parentId": 5,
+      "name": "cycle.b",
+      "source": "Sync.Api",
+      "kind": "Internal",
+      "traceId": "0e0e47364bf92f3577b34da6a3ce929d",
+      "spanId": "0000000000000006",
+      "startTimestamp": 120000,
+      "endTimestamp": 320000,
+      "durationTicks": 200000,
+      "allocatedBytes": 2048,
+      "cpuTimeTicks": 10000
+    }
+  ]
+}
